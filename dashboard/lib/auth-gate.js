@@ -26,7 +26,7 @@ function protectedReason(id, method, path, body) {
   if (CONFIG_POSTS.test(path)) return path === '/restart' ? 'restart the board' : 'change settings';
   if (id === 'siren' && path === '/cmd' && body && typeof body === 'object') {
     const m = String(body.mode);
-    if (START_MODES.has(m)) return m === 'btn-lock' ? 'change the panel-button lock' : 'start the siren';
+    if (START_MODES.has(m)) return m === 'btn-lock' ? 'change the panel-control lock' : 'start the siren';
     if (m === 'test-lock' && body.on === true) return 'enter TEST MODE';
     if (m === 'test' && body.on === true) return 'run a siren component';
   }

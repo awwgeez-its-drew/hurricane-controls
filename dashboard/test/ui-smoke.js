@@ -79,6 +79,43 @@ const shotDir = process.env.SHOTS || '';
     assert.ok(!/rgba\(.*,\s*0?\.\d+\)/.test(m.bg), 'bg ' + m.bg);
   });
 
+  await t('waveforms above the labels have the right shapes', async () => {
+    const shapes = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.page.on .modes .hold svg.wf')].map((sv) => {
+      const label = sv.parentElement.querySelector('span').textContent;
+      const ys = sv.querySelector('polyline').getAttribute('points').split(' ').map((p) => parseFloat(p.split(',')[1]));
+      const sibs = [...sv.parentElement.children].map((c) => c.tagName);
+      return [label, { ys, wfBeforeLabel: sibs.indexOf('svg') < sibs.indexOf('SPAN') }];
+    })));
+    assert.deepStrictEqual(Object.keys(shapes).sort(), ['ATTACK', 'FAST WAIL', 'WAIL']);
+    // y is inverted (small y = high). count local "highs" as peaks that rise clearly above the baseline
+    const peaks = (ys) => { let n = 0, up = false; const lo = Math.max(...ys), hi = Math.min(...ys), mid = (lo + hi) / 2; for (const y of ys) { if (y < mid && !up) { n++; up = true; } if (y >= mid) up = false; } return n; };
+    const lo = (ys) => ys[0] > (Math.max(...ys) + Math.min(...ys)) / 2;
+    for (const k of Object.keys(shapes)) assert.ok(shapes[k].wfBeforeLabel, k + ' waveform sits above its label');
+    // WAIL: starts low, ends high, never dips back (monotonic rise)
+    const w = shapes['WAIL'].ys; assert.ok(lo(w) && w[w.length - 1] < w[0] - 20, 'wail starts low and ends high');
+    for (let i = 1; i < w.length; i++) assert.ok(w[i] <= w[i - 1] + 1e-6, 'wail never falls');
+    assert.strictEqual(peaks(shapes['ATTACK'].ys), 2, 'attack: low-high-low twice');
+    assert.strictEqual(peaks(shapes['FAST WAIL'].ys), 3, 'fast wail: low-high-low three times');
+    for (const k of ['ATTACK', 'FAST WAIL']) { const y = shapes[k].ys; assert.ok(lo(y) && y[y.length - 1] > (Math.max(...y) + Math.min(...y)) / 2, k + ' starts and ends low'); }
+  });
+  await t('Siren page: GROWL has a square waveform with many oscillations; MANUAL has none', async () => {
+    await page.click('#nav button[data-page=siren]');
+    const g = await page.evaluate(() => { const b = [...document.querySelectorAll('.page.on .modes .hold')].find((x) => x.textContent.includes('GROWL'));
+      const ys = b.querySelector('svg.wf polyline').getAttribute('points').split(' ').map((p) => p.split(',').map(parseFloat));
+      const levels = [...new Set(ys.map((p) => Math.round(p[1])))];
+      let flips = 0; for (let i = 1; i < ys.length; i++) if (Math.round(ys[i][1]) !== Math.round(ys[i - 1][1])) flips++;
+      const verticals = ys.every((p, i) => i === 0 || p[0] === ys[i - 1][0] || p[1] === ys[i - 1][1]);   // only horizontal/vertical segments
+      return { levels: levels.length, flips, verticals, manualHasWave: !![...document.querySelectorAll('.page.on .modes .hold')].find((x) => x.textContent.includes('MANUAL')).querySelector('svg.wf') }; });
+    assert.strictEqual(g.levels, 2, 'two levels only (square)'); assert.ok(g.flips >= 16, 'many oscillations: ' + g.flips); assert.ok(g.verticals, 'axis-aligned edges');
+    assert.strictEqual(g.manualHasWave, false);
+    await page.click('#nav button[data-page=overview]');
+  });
+  await t('persistent E-stop reminder text is gone (sidebar and Siren page)', async () => {
+    assert.strictEqual(await page.locator('#side').innerText().then((t) => /E-stop|safety device/i.test(t)), false);
+    await page.click('#nav button[data-page=siren]');
+    assert.strictEqual(await page.locator('.page.on').innerText().then((t) => /within reach|can injure/i.test(t)), false);
+    await page.click('#nav button[data-page=overview]');
+  });
   await t('no STOP tile in the mode grid; the bar is the one STOP control', async () => {
     assert.strictEqual(await page.locator('.page.on .modes .hold:has-text("STOP")').count(), 0);
     assert.strictEqual(await page.locator('button:has-text("STOP")').count(), 1);
@@ -158,6 +195,22 @@ const shotDir = process.env.SHOTS || '';
     await page.mouse.up();
   });
 
+  await t('Lock Panel Controls: renamed, yellow/red closed when locked, green/green open when unlocked', async () => {
+    await page.click('.page.on .tabs button:has-text("Control")');
+    const read = () => page.evaluate(() => { const b = document.querySelector('.page.on .lockbtn2'); const sv = b.querySelector('svg.lockicon'); const c = sv.querySelectorAll('circle');
+      return { text: b.querySelector('b').textContent, state: sv.dataset.state, face: c[1].getAttribute('fill'), lock: sv.querySelector('rect').getAttribute('fill'), shackle: sv.querySelector('path').getAttribute('d'), label: sv.getAttribute('aria-label') }; });
+    let r = await read();
+    assert.deepStrictEqual(r, { text: 'Lock Panel Controls', state: 'unlocked', face: '#22C55E', lock: '#22C55E', shackle: 'M32 34.5v-3.5a4 4 0 0 1 7.6-1.8', label: 'Panel controls unlocked' });
+    await page.click('.page.on .lockbtn2');
+    await waitFn(() => document.querySelector('.page.on .lockbtn2 svg').dataset.state === 'locked');
+    r = await read();
+    assert.deepStrictEqual(r, { text: 'Unlock Panel Controls', state: 'locked', face: '#FACC15', lock: '#EF4444', shackle: 'M32 34.5v-3.5a4 4 0 0 1 8 0v3.5', label: 'Panel controls locked' });
+    assert.ok(await page.locator('.page.on .chip:has-text("Panel controls locked")').count());
+    await shot('lock-locked');
+    await page.click('.page.on .lockbtn2');
+    await waitFn(() => document.querySelector('.page.on .lockbtn2 svg').dataset.state === 'unlocked');
+    await shot('lock-unlocked');
+  });
   await t('Component test: needs TEST MODE; hold energises one relay; release de-energises', async () => {
     await page.click('.page.on .tabs button:has-text("Component test")');
     assert.ok(await page.locator('.page.on .comp >> nth=0').isDisabled(), 'disabled without test mode');

@@ -104,7 +104,7 @@ a{color:var(--accent)}
 .hold:disabled{opacity:1;background:#2b3440;border-color:#3d4856;color:#7d8b9b;box-shadow:none}
 .hold:disabled small{color:#6b7887}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.modes .hold{min-height:78px}
+.modes .hold{min-height:104px}
 /* Overview: big controls */
 .modes.big{grid-template-columns:repeat(3,1fr);gap:12px}
 .modes.big .hold{min-height:128px;font-size:22px;letter-spacing:.02em;padding:14px 6px;border-radius:14px}
@@ -235,3 +235,16 @@ progress{width:100%;height:10px}
 
 /* class display rules (e.g. .chip) must not defeat the hidden attribute */
 [hidden]{display:none !important}
+
+/* waveform graphics above the activation labels */
+.hold .wf{position:relative;display:block;width:96px;height:29px;margin:0 auto 7px;color:rgba(255,255,255,.95)}
+.modes.big .hold .wf{width:124px;height:37px;margin-bottom:10px}
+.hold:disabled .wf{color:#6b7887}
+/* Lock Panel Controls */
+.lockbtn2{display:flex;align-items:center;gap:12px;text-align:left;min-height:68px;padding:8px 18px 8px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
+.lockbtn2:hover:not(:disabled){border-color:#4a5666;background:#222b36}
+.lockbtn2 .lt{display:flex;flex-direction:column;gap:2px}
+.lockbtn2 .lt b{font-size:15px}
+.lockbtn2 .lt small{font-size:12px;color:var(--mute)}
+.lockbtn2 .lockicon{flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.lockbtn2:disabled{opacity:.6}

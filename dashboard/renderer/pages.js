@@ -51,6 +51,58 @@ async function doStop() {
 }
 const doStart = (mode) => { claxon(); return sirenCmd({ mode }); };
 
+// ── Waveform + lock graphics ────────────────────────────────────────────────
+// Small line graphics drawn above each activation button's label.
+//   wail      starts low, ramps up high
+//   attack    low-high-low, twice
+//   fastwail  low-high-low, three times
+//   growl     square wave, many oscillations
+function waveSvg(kind) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 120, H = 36, lo = 31, hi = 5, N = 96;
+  const pts = [];
+  if (kind === 'growl') {
+    const cycles = 10, cw = (W - 4) / cycles;
+    for (let i = 0; i < cycles; i++) { const x = 2 + i * cw; pts.push([x, lo], [x, hi], [x + cw / 2, hi], [x + cw / 2, lo], [x + cw, lo]); }
+  } else {
+    const f = { wail: (t) => Math.pow(t, 2.6), attack: (t) => Math.sin(Math.PI * 2 * t) ** 2, fastwail: (t) => Math.sin(Math.PI * 3 * t) ** 2 }[kind];
+    for (let i = 0; i <= N; i++) { const t = i / N; pts.push([2 + t * (W - 4), lo - (lo - hi) * f(t)]); }
+  }
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'wf'); svg.setAttribute('aria-hidden', 'true'); svg.dataset.wave = kind;
+  const pl = document.createElementNS(NS, 'polyline');
+  pl.setAttribute('points', pts.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' '));
+  for (const [k, v] of Object.entries({ fill: 'none', stroke: 'currentColor', 'stroke-width': '3.2', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })) pl.setAttribute(k, v);
+  svg.append(pl);
+  return svg;
+}
+
+// Round panel button with a lock badge (same style as the web UI's panel-lock icon).
+// Locked: red closed padlock over a yellow button. Unlocked: green open padlock over a green button.
+function lockIcon() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const svg = mk('svg', { viewBox: '0 0 48 48', width: '52', height: '52', role: 'img', class: 'lockicon' });
+  const rim = mk('circle', { cx: 21, cy: 21, r: 19 }), face = mk('circle', { cx: 21, cy: 21, r: 15 }), inner = mk('circle', { cx: 21, cy: 21, r: 11.5, 'fill-opacity': '.22', fill: '#000' });
+  const gloss = mk('ellipse', { cx: 21, cy: 15.5, rx: 8.5, ry: 4.5, fill: 'rgba(255,255,255,.35)' });
+  const badge = mk('circle', { cx: 36, cy: 36, r: 11.5, fill: '#0B1017' });
+  const shackle = mk('path', { fill: 'none', 'stroke-width': 2.4, 'stroke-linecap': 'round' });
+  const body = mk('rect', { x: 29.5, y: 34.5, width: 13, height: 10, rx: 2.2 });
+  const key = mk('circle', { cx: 36, cy: 39.5, r: 1.4, fill: '#0B1017' });
+  svg.append(rim, face, inner, gloss, badge, shackle, body, key);
+  return {
+    node: svg,
+    set(locked) {
+      const c = locked ? { rim: '#A16207', face: '#FACC15', lock: '#EF4444', d: 'M32 34.5v-3.5a4 4 0 0 1 8 0v3.5' }
+        : { rim: '#15803D', face: '#22C55E', lock: '#22C55E', d: 'M32 34.5v-3.5a4 4 0 0 1 7.6-1.8' };
+      rim.setAttribute('fill', c.rim); face.setAttribute('fill', c.face);
+      shackle.setAttribute('d', c.d); shackle.setAttribute('stroke', c.lock); body.setAttribute('fill', c.lock);
+      svg.dataset.state = locked ? 'locked' : 'unlocked';
+      svg.setAttribute('aria-label', locked ? 'Panel controls locked' : 'Panel controls unlocked');
+    },
+  };
+}
+
 // ── shared building blocks ──────────────────────────────────────────────────
 function alertBlock(a, { showSub = true } = {}) {
   const color = a.color || '';
@@ -123,7 +175,7 @@ function sirenHero() {
       (d.relays || [0, 0, 0]).forEach((v, i) => { relays[i].box.classList.toggle('on', !!v); relays[i].box.lastChild.textContent = v ? 'ON' : 'OFF'; });
       const h = d.health || {};
       flags.replaceChildren(...[
-        chipEl(d.btnLocked ? 'warn' : 'ok', d.btnLocked ? 'Panel buttons locked' : 'Panel buttons active'),
+        chipEl(d.btnLocked ? 'warn' : 'ok', d.btnLocked ? 'Panel controls locked' : 'Panel controls active'),
         chipEl(h.wifi ? 'ok' : 'bad', 'Wi-Fi ' + (h.wifi ? 'connected' : 'down')),
         chipEl(h.ww === 'OK' ? 'ok' : (h.ww === 'ERROR' || h.ww === 'LOST') ? 'bad' : h.ww === 'STARTING' || h.ww === 'N/A' ? 'warn' : '', 'Weather Watcher ' + ({ OFF: 'off', 'N/A': 'not connected', LOST: 'LOST', STARTING: 'starting', OK: 'OK', ERROR: 'ERROR' }[h.ww] || h.ww || '?')),
         d.currentTime ? chipEl('', 'Clock ' + d.currentTime) : null,
@@ -135,13 +187,15 @@ function sirenHero() {
 
 // Start controls (STOP is the always-on bar at the bottom of every page). `full` adds Manual, Growl and the panel-lock toggle.
 function sirenModes({ full, big }) {
-  const mk = (cls, label, hint) => el('button', { class: 'hold ' + cls, type: 'button' }, el('i', { class: 'hfill' }), el('span', { text: label }), el('small', { text: hint }));
-  const bWail = mk('wail', 'WAIL', 'hold 1 s to start'), bAttack = mk('attack', 'ATTACK', 'hold 1 s to start'), bFast = mk('fastwail', 'FAST WAIL', 'hold 1 s to start');
+  const mk = (cls, label, hint, wave) => el('button', { class: 'hold ' + cls, type: 'button' }, el('i', { class: 'hfill' }), wave ? waveSvg(wave) : null, el('span', { text: label }), el('small', { text: hint }));
+  const bWail = mk('wail', 'WAIL', 'hold 1 s to start', 'wail'), bAttack = mk('attack', 'ATTACK', 'hold 1 s to start', 'attack'), bFast = mk('fastwail', 'FAST WAIL', 'hold 1 s to start', 'fastwail');
   armHold(bWail, 1000, () => doStart('wail')); armHold(bAttack, 1000, () => doStart('attack')); armHold(bFast, 1000, () => doStart('fastwail'));
   const grid = el('div', { class: 'modes' + (big ? ' big' : '') }, bWail, bAttack, bFast);
   const bMan = mk('manual', 'MANUAL', 'press and hold to sound');
-  const bGrowl = mk('growl', 'GROWL TEST', 'hold 1 s');
-  const bLock = el('button', { class: 'btn', type: 'button', text: 'Lock panel buttons' });
+  const bGrowl = mk('growl', 'GROWL TEST', 'hold 1 s', 'growl');
+  const lockGfx = lockIcon(); lockGfx.set(false);
+  const lockLbl = el('b', { text: 'Lock Panel Controls' }), lockSub = el('small', { text: '' });
+  const bLock = el('button', { class: 'lockbtn2', type: 'button' }, lockGfx.node, el('span', { class: 'lt' }, lockLbl, lockSub));
   if (full) {
     armHold(bGrowl, 1000, () => doStart('growl'));
     armMomentary(bMan, {
@@ -155,7 +209,7 @@ function sirenModes({ full, big }) {
   }
   const note = el('p', { class: 'hint' });
   return {
-    node: el('div', { class: 'stack' }, grid, full ? el('div', { class: 'row' }, bLock, el('span', { class: 'hint', text: 'Locks/unlocks the physical WAIL / ATTACK / STOP buttons on the siren.' })) : null, note),
+    node: el('div', { class: 'stack' }, grid, full ? el('div', { class: 'row' }, bLock, el('span', { class: 'hint', text: 'Locks or unlocks the siren\'s physical WAIL / ATTACK / STOP panel controls.' })) : null, note),
     render(s) {
       const d = sirenOnline(s) ? s.data.status : null;
       const idle = d && d.mode === 'idle' && !d.testMode;
@@ -164,7 +218,10 @@ function sirenModes({ full, big }) {
       // owns the pointer capture, and disabling it would fire lostpointercapture
       // and cut the siren off mid-hold.
       bMan.disabled = !(idle || (d && d.runMode === 'manual'));
-      bLock.disabled = !d; bLock.textContent = d && d.btnLocked ? 'Unlock panel buttons' : 'Lock panel buttons';
+      bLock.disabled = !d;
+      lockGfx.set(!!(d && d.btnLocked));
+      lockLbl.textContent = d && d.btnLocked ? 'Unlock Panel Controls' : 'Lock Panel Controls';
+      lockSub.textContent = !d ? '' : d.btnLocked ? 'Locked: the physical controls are ignored' : 'Unlocked: the physical controls work';
       note.textContent = !d ? 'Controls are disabled until the siren controller is online.'
         : d.testMode ? 'TEST MODE is on: run modes and software STOP are disabled by the siren itself.' : '';
     },
@@ -332,8 +389,7 @@ function pageSiren() {
   const settingsTab = el('div', { class: 'card' }, el('header', null, el('h2', { text: 'Siren settings' }), el('span', { class: 'hint', text: 'Only changed values are sent to the board.' })), ed.node);
 
   tabs.panes([
-    el('div', { class: 'stack' }, el('section', { class: 'card stack' }, hero.node, modes.node),
-      el('p', { class: 'hint', text: 'This controls a mechanical siren that can injure. Keep your independent hardware E-stop within reach. See the Safety section of the project README.' })),
+    el('div', { class: 'stack' }, el('section', { class: 'card stack' }, hero.node, modes.node)),
     testTab, logTab, settingsTab]);
   let logTimer = null;
   tabs.onSelect = (i) => {
