@@ -68,7 +68,7 @@ a{color:var(--accent)}
 .btn.small{padding:4px 10px;font-size:12.5px}
 
 /* hero */
-.hero{border-radius:var(--r);padding:16px 18px;background:var(--panel2);border:1px solid var(--line);display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.hero{position:relative;overflow:hidden;border-radius:var(--r);padding:14px 18px;min-height:176px;background:var(--panel2);border:1px solid var(--line);display:flex;gap:18px;align-items:center}
 .hero .lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.07em}
 .hero .mode{font-size:28px;font-weight:700;line-height:1.1}
 .hero .timer{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
@@ -99,16 +99,14 @@ a{color:var(--accent)}
 .hold.fastwail{background:#b45309;border-color:#fbbf24}
 .hold.manual{background:#6d28d9;border-color:#c4b5fd}.hold.manual.on{background:#8b5cf6}
 .hold.growl{background:#0f766e;border-color:#5eead4}
-.hold.stop,.stop-global{background:#dc2626;border-color:#fca5a5;color:#fff}
 .hold.comp{background:#475569;border-color:#94a3b8}
-.stop-global{padding:9px 18px}
 /* disabled stays a solid colour (no see-through fade), just greyed */
 .hold:disabled{opacity:1;background:#2b3440;border-color:#3d4856;color:#7d8b9b;box-shadow:none}
 .hold:disabled small{color:#6b7887}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .modes .hold{min-height:78px}
 /* Overview: big controls */
-.modes.big{grid-template-columns:repeat(4,1fr);gap:12px}
+.modes.big{grid-template-columns:repeat(3,1fr);gap:12px}
 .modes.big .hold{min-height:128px;font-size:22px;letter-spacing:.02em;padding:14px 6px;border-radius:14px}
 .ov-grid{grid-template-columns:minmax(560px,3fr) minmax(320px,2fr)}
 .modes.big .hold small{font-size:13px;margin-top:6px}
@@ -205,7 +203,35 @@ progress{width:100%;height:10px}
 .top-right{flex:none;flex-wrap:nowrap}
 .top-alerts{flex:1 1 0;min-width:0}
 .alertchip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
-.stop-global{white-space:nowrap;flex:none}
-.stop-global span{white-space:nowrap}
 .chip{flex:none}
 .alertchip.chip{flex:0 1 auto;min-width:0}
+
+/* STOP: full-width bar pinned to the bottom of every page (matches the web UI) */
+.stopbar{flex:none;position:relative;overflow:hidden;width:100%;min-height:76px;border:0;border-top:2px solid #f87171;border-radius:0;background:#FECACA;color:#3B0A0A;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:14px;user-select:none;touch-action:none;z-index:20}
+.stopbar:hover{background:#FDB4B4}
+.stopbar .hfill{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(127,29,29,.28);pointer-events:none}
+.stopbar svg,.stopbar .sl{position:relative}
+.stopbar .sl{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.stopbar .sl b{font-size:30px;letter-spacing:.12em;line-height:1;font-weight:800}
+.stopbar .sl span{font-size:12px;font-weight:500}
+.stopbar:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+
+/* Hero: siren art on the right, waves radiate left from its bell while it sounds */
+.hero .txt{position:relative;z-index:2;display:flex;gap:28px;align-items:center;flex-wrap:wrap;min-width:0}
+.siren-art{position:relative;flex:none;width:176px;height:176px;margin-left:auto;z-index:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+.siren-art img{position:relative;z-index:2;display:block;width:100%;height:100%;user-select:none;pointer-events:none}
+.siren-art .waves{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
+.wave{fill:none;stroke:var(--wave,#58a6ff);stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:0;transform-origin:88px 235px}
+.hero[data-m=wail]{--wave:var(--wail)}.hero[data-m=attack]{--wave:var(--attack)}.hero[data-m=fastwail]{--wave:var(--fast)}
+.hero[data-m=manual]{--wave:var(--manual)}.hero[data-m=growl]{--wave:var(--growl)}.hero[data-m=stop]{--wave:var(--warn)}
+.hero[data-sound=on] .wave{animation:soundwave var(--wave-dur,2.2s) cubic-bezier(.2,.6,.4,1) infinite;animation-delay:calc(var(--wave-dur,2.2s) * var(--i) * -0.25)}
+@keyframes soundwave{0%{transform:scale(.95);opacity:0}14%{opacity:.85}100%{transform:scale(4.2);opacity:0}}
+.hero[data-m=offline] .siren-art img{opacity:.5;filter:grayscale(1)}
+@media (prefers-reduced-motion:reduce){
+  /* no motion: show a calm static set of arcs while the siren is sounding */
+  .hero[data-sound=on] .wave{animation:none;opacity:.55;transform:scale(calc(1 + var(--i) * .7))}
+}
+
+/* class display rules (e.g. .chip) must not defeat the hidden attribute */
+[hidden]{display:none !important}

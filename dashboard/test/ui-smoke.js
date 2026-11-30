@@ -79,6 +79,36 @@ const shotDir = process.env.SHOTS || '';
     assert.ok(!/rgba\(.*,\s*0?\.\d+\)/.test(m.bg), 'bg ' + m.bg);
   });
 
+  await t('no STOP tile in the mode grid; the bar is the one STOP control', async () => {
+    assert.strictEqual(await page.locator('.page.on .modes .hold:has-text("STOP")').count(), 0);
+    assert.strictEqual(await page.locator('button:has-text("STOP")').count(), 1);
+  });
+  await t('STOP bar: full width, pinned to the bottom, enabled on EVERY page even when idle', async () => {
+    for (const pg of ['overview', 'siren', 'ww', 'system']) {
+      await page.click('#nav button[data-page=' + pg + ']');
+      const m = await page.evaluate(() => { const b = document.querySelector('#gStop'), r = b.getBoundingClientRect(), mn = document.querySelector('#main').getBoundingClientRect();
+        return { disabled: b.disabled, w: r.width, mainW: mn.width, bottom: r.bottom, winH: window.innerHeight, h: r.height, visible: r.height > 0 }; });
+      assert.strictEqual(m.disabled, false, pg + ' disabled');
+      assert.ok(Math.abs(m.w - m.mainW) < 1.5, pg + ' width ' + m.w + ' vs ' + m.mainW);
+      assert.ok(Math.abs(m.bottom - m.winH) < 1.5, pg + ' pinned to bottom');
+      assert.ok(m.h >= 70, pg + ' height ' + m.h);
+    }
+    await page.click('#nav button[data-page=overview]');
+  });
+  await t('STOP is sent even though the dashboard shows the siren as idle', async () => {
+    assert.strictEqual(siren.S.mode, 'idle');
+    siren.S.cmds = [];
+    await hold('#gStop', 150); await sleep(400);
+    assert.deepStrictEqual(siren.S.cmds, [], 'a short press sends nothing');
+    await hold('#gStop', 700);
+    for (let i = 0; i < 40 && !siren.S.cmds.includes('stop'); i++) await sleep(50);
+    assert.ok(siren.S.cmds.includes('stop'), 'stop command reached the board');
+    await page.waitForSelector('.toast:has-text("STOP command sent")');
+  });
+  await t('waves: none while idle, running while sounding (hero art present)', async () => {
+    const idle = await page.evaluate(() => { const h = document.querySelector('.page.on .hero'); return { sound: h.dataset.sound, anim: getComputedStyle(h.querySelector('.wave')).animationName, img: !!h.querySelector('.siren-art img') }; });
+    assert.deepStrictEqual(idle, { sound: 'off', anim: 'none', img: true });
+  });
   await t('a short press does NOT start the siren (hold-to-confirm)', async () => {
     await hold('.modes .hold.wail >> visible=true', 300);
     await sleep(700);
@@ -89,7 +119,10 @@ const shotDir = process.env.SHOTS || '';
     await page.waitForSelector('.hero .mode:has-text("Wail")', { timeout: 4000 });
     assert.strictEqual(siren.S.mode, 'wail');
     await page.waitForSelector('.relay.on >> nth=0');
-    await shot('running');
+    const w = await page.evaluate(() => { const h = document.querySelector('.page.on .hero'); const a = getComputedStyle(h.querySelector('.wave'));
+      return { sound: h.dataset.sound, anim: a.animationName, dur: a.animationDuration, wave: getComputedStyle(h).getPropertyValue('--wave').trim() }; });
+    assert.deepStrictEqual({ sound: w.sound, anim: w.anim, dur: w.dur }, { sound: 'on', anim: 'soundwave', dur: '2.4s' });
+    await sleep(600); await shot('running');
   });
   await t('global STOP: short press does nothing, 0.4 s hold stops', async () => {
     await hold('#gStop', 150); await sleep(500);
@@ -111,6 +144,7 @@ const shotDir = process.env.SHOTS || '';
     const ka = siren.S.calls.filter((c) => c === 'POST /cmd').length - before;
     assert.ok(ka >= 2, 'keep-alives sent: ' + ka);
     assert.strictEqual(siren.S.mode, 'manual', 'still sounding while held (no failsafe trip)');
+    assert.strictEqual(await page.locator('.page.on .hero[data-sound=on]').count(), 1, 'waves on the Siren page too');
     await page.mouse.up();
     await waitFn(() => document.querySelector('.page.on .hero .mode').textContent === 'Idle', null, { timeout: 4000 });
     assert.strictEqual(siren.S.mode, 'idle');
@@ -223,6 +257,14 @@ const shotDir = process.env.SHOTS || '';
     assert.strictEqual(ww.S.restarted, 1);
   });
 
+  await t('STOP failure is loud: board unreachable => "STOP NOT SENT" + hardware E-stop reminder', async () => {
+    siren.close();
+    await page.click('#nav button[data-page=overview]');
+    await hold('#gStop', 700);
+    await page.waitForSelector('.toast:has-text("STOP NOT SENT")', { timeout: 15000 });
+    assert.ok(await page.locator('.toast:has-text("hardware E-stop")').count());
+    assert.strictEqual(await page.evaluate(() => document.querySelector('#gStop').disabled), false, 'still enabled while offline');
+  });
   await t('no renderer errors', async () => { assert.deepStrictEqual(errors, []); });
 
   await app.close();

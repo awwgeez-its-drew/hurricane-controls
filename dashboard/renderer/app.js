@@ -41,7 +41,6 @@
     $('#navDotSiren').className = 'dot ' + connDot(s);
     $('#navDotWw').className = 'dot ' + connDot(w);
     const d = sirenOnline(s) ? s.data.status : null;
-    $('#gStop').disabled = !d || (d.mode === 'idle' && !d.testMode);
     // Alerts live in the Overview banner; on other pages show a compact, clickable count.
     const alerts = (w && w.conn === 'online' && w.data && w.data.status && w.data.status.currentAlerts) || [];
     const box = $('#topAlerts');

@@ -163,6 +163,7 @@ function createSiren({ port = 0, password = 'Siren123!', lockMs } = {}) {
       if (url === '/cmd' && req.method === 'POST') {
         if (!need()) return;
         const b = JSON.parse((await readBody(req)).toString());
+        (S.cmds = S.cmds || []).push(b.mode);
         let ok = true;
         const blockable = ['wail', 'attack', 'fastwail', 'manual', 'growl', 'stop'];
         if (S.testMode && blockable.includes(b.mode)) ok = false;

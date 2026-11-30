@@ -46,8 +46,12 @@ The dashboard keeps the firmware's own safety model and adds a few of its own.
 It is **not** a safety device: your independent hardware E-stop is still required
 (see the main README).
 
-* **Start modes need a 1 s hold; STOP needs 0.4 s.** A stray click can't start the
-  siren. A global STOP is always visible in the top bar.
+* **Start modes need a 1 s hold; STOP needs 0.4 s.** A stray click can't start the siren.
+* **STOP is a full-width bar pinned to the bottom of every page, and it is never disabled.**
+  It sends the stop command even when the dashboard shows the siren as idle (the display
+  could be stale), retries once on a network error, and if it still can't reach the board
+  it says **"STOP NOT SENT ... use the hardware E-stop"** rather than failing quietly.
+  It never needs the Windows sign-in.
 * **MANUAL and component test only run while the button is held.** The app sends a
   keep-alive every 500 ms; the board switches the output off itself ~2 s after they
   stop (app crash, network loss). The app also releases on window blur/minimise.
@@ -55,6 +59,8 @@ It is **not** a safety device: your independent hardware E-stop is still require
 * TEST MODE shows the firmware's warning: while it is on, the siren disables run modes
   **and software STOP**. Turning it on asks for confirmation.
 * Start buttons are disabled unless the siren is idle and out of TEST MODE.
+* While the siren is running, the siren image on the Overview and Siren pages shows animated
+  sound waves from the bell (colour follows the mode; static arcs if Windows reduced-motion is on).
 
 ## Windows sign-in
 

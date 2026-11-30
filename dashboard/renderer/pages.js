@@ -35,7 +35,20 @@ async function sirenCmd(body, opts) {
   }
   return true;
 }
-const doStop = () => { claxon(); return sirenCmd({ mode: 'stop' }, { priority: true }); };
+// STOP is always available and always sent, even when the dashboard shows the siren as idle
+// (the display could be stale). One quick retry on a network failure; a refusal (TEST MODE) is not retried.
+async function doStop() {
+  claxon();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await hc.req('siren', 'POST', '/cmd', { mode: 'stop' }, { priority: true });
+    if (r.status === 200 && r.json) {
+      if (r.json.ok) { toast('STOP command sent', 'ok'); return true; }
+      toast('Refused: software STOP is disabled in TEST MODE - use the hardware E-stop', 'er'); return false;
+    }
+    if (attempt === 1) toast('STOP NOT SENT: ' + (r.error || 'the siren did not answer') + '. Use the hardware E-stop.', 'er');
+  }
+  return false;
+}
 const doStart = (mode) => { claxon(); return sirenCmd({ mode }); };
 
 // ── shared building blocks ──────────────────────────────────────────────────
@@ -49,13 +62,37 @@ function alertBlock(a, { showSub = true } = {}) {
     showSub && (a.areaDesc || a.headline) ? el('span', { class: 'sub', text: [a.headline, a.areaDesc].filter(Boolean).join(' - ') }) : null);
 }
 
+// Arcs that radiate from the siren's bell. Coordinates are in the 512x512 space of siren.png,
+// where the bell mouth is centred near (88, 235) and faces left. Each arc is the left half of a
+// circle about that point, scaled outward by CSS (non-scaling stroke keeps the line weight).
+const WAVE_ARC = 'M 48 178 A 70 70 0 0 0 48 292';
+function sirenArt() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 512 512');
+  svg.setAttribute('class', 'waves');
+  svg.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 4; i++) {
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', WAVE_ARC);
+    path.setAttribute('class', 'wave');
+    path.style.setProperty('--i', String(i));
+    svg.append(path);
+  }
+  const img = el('img', { src: 'siren.png', alt: '', draggable: 'false' });
+  return el('div', { class: 'siren-art', role: 'img', 'aria-label': 'Siren' }, svg, img);
+}
+// Slower sweep for the long wail, quicker for the pulsing modes.
+const WAVE_SECS = { wail: 2.4, manual: 2.0, growl: 2.2, attack: 1.5, fastwail: 1.1, seq: 2.6, stop: 2.8 };
+
 function sirenHero() {
   const lbl = el('div', { class: 'lbl', text: 'Siren controller' });
   const mode = el('div', { class: 'mode' });
   const timerLbl = el('div', { class: 'lbl', text: 'Remaining' });
   const timer = el('div', { class: 'timer' });
   const sub = el('div', { class: 'hint' });
-  const hero = el('div', { class: 'hero' }, el('div', null, lbl, mode), el('div', { class: 'spacer' }), el('div', null, timerLbl, timer, sub));
+  const art = sirenArt();
+  const hero = el('div', { class: 'hero' }, el('div', { class: 'txt' }, el('div', null, lbl, mode), el('div', null, timerLbl, timer, sub)), art);
   const relays = ['Chopper', 'Blower', 'Rotator'].map((n) => ({ n, box: el('div', { class: 'relay' }, el('b', { text: n }), el('span', { text: 'OFF' })) }));
   const rrow = el('div', { class: 'relays' }, relays.map((r) => r.box));
   const flags = el('div', { class: 'row' });
@@ -65,12 +102,16 @@ function sirenHero() {
     render(s) {
       const d = sirenOnline(s) ? s.data.status : null;
       if (!d) {
-        hero.dataset.m = 'offline'; mode.textContent = s && s.conn === 'connecting' ? 'Connecting…' : 'No signal';
+        hero.dataset.sound = 'off'; hero.dataset.m = 'offline'; mode.textContent = s && s.conn === 'connecting' ? 'Connecting…' : 'No signal';
         timer.textContent = '--:--'; sub.textContent = s ? (s.error || CONN_TEXT[s.conn] || '') : '';
         relays.forEach((r) => { r.box.classList.remove('on'); r.box.lastChild.textContent = '-'; });
         flags.replaceChildren(); return;
       }
       const key = sirenKey(d);
+      // Waves while the siren is running (any mode but idle); TEST MODE alone is not sound.
+      const sounding = d.mode !== 'idle';
+      hero.dataset.sound = sounding ? 'on' : 'off';
+      hero.style.setProperty('--wave-dur', (WAVE_SECS[d.runMode !== 'idle' ? d.runMode : d.mode] || 2.2) + 's');
       hero.dataset.m = key; mode.textContent = ML[key] || key;
       const st = d.mode;
       if (key === 'test') { timerLbl.textContent = 'Remaining'; timer.textContent = '--:--'; sub.textContent = 'Software STOP disabled - use the hardware E-stop'; }
@@ -92,13 +133,11 @@ function sirenHero() {
   };
 }
 
-// Start/stop controls. `full` adds Manual, Growl and the panel-lock toggle.
+// Start controls (STOP is the always-on bar at the bottom of every page). `full` adds Manual, Growl and the panel-lock toggle.
 function sirenModes({ full, big }) {
   const mk = (cls, label, hint) => el('button', { class: 'hold ' + cls, type: 'button' }, el('i', { class: 'hfill' }), el('span', { text: label }), el('small', { text: hint }));
   const bWail = mk('wail', 'WAIL', 'hold 1 s to start'), bAttack = mk('attack', 'ATTACK', 'hold 1 s to start'), bFast = mk('fastwail', 'FAST WAIL', 'hold 1 s to start');
-  const bStop = mk('stop', 'STOP', 'hold 0.4 s to stop');
   armHold(bWail, 1000, () => doStart('wail')); armHold(bAttack, 1000, () => doStart('attack')); armHold(bFast, 1000, () => doStart('fastwail'));
-  armHold(bStop, 400, doStop);
   const grid = el('div', { class: 'modes' + (big ? ' big' : '') }, bWail, bAttack, bFast);
   const bMan = mk('manual', 'MANUAL', 'press and hold to sound');
   const bGrowl = mk('growl', 'GROWL TEST', 'hold 1 s');
@@ -114,7 +153,6 @@ function sirenModes({ full, big }) {
     grid.append(bMan, bGrowl);
     bLock.addEventListener('click', () => sirenCmd({ mode: 'btn-lock' }));
   }
-  grid.append(bStop);
   const note = el('p', { class: 'hint' });
   return {
     node: el('div', { class: 'stack' }, grid, full ? el('div', { class: 'row' }, bLock, el('span', { class: 'hint', text: 'Locks/unlocks the physical WAIL / ATTACK / STOP buttons on the siren.' })) : null, note),
@@ -126,7 +164,6 @@ function sirenModes({ full, big }) {
       // owns the pointer capture, and disabling it would fire lostpointercapture
       // and cut the siren off mid-hold.
       bMan.disabled = !(idle || (d && d.runMode === 'manual'));
-      bStop.disabled = !d || (d.mode === 'idle' && !d.testMode);
       bLock.disabled = !d; bLock.textContent = d && d.btnLocked ? 'Unlock panel buttons' : 'Lock panel buttons';
       note.textContent = !d ? 'Controls are disabled until the siren controller is online.'
         : d.testMode ? 'TEST MODE is on: run modes and software STOP are disabled by the siren itself.' : '';
