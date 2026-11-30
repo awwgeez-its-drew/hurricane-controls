@@ -535,10 +535,16 @@ function pageSystem() {
   const lockBtn = el('button', { class: 'btn', text: 'Sign in / lock now' });
   const methodSel = el('select', { id: 'authMethod' }, el('option', { value: 'auto', text: 'Windows Hello / PIN if set up, otherwise password (recommended)' }), el('option', { value: 'password', text: 'Windows password only' }));
   methodSel.addEventListener('change', () => hc.setAuthMethod(methodSel.value));
+  // Status updates arrive every ~0.5 s and re-render this page; while the change is waiting on
+  // the sign-in prompt they must not flip the checkbox back to the old value.
+  let reqBusy = false;
   reqBox.addEventListener('change', async () => {
     const want = reqBox.checked;
-    const r = await hc.setAuthRequired(want);
-    if (!r.ok) { reqBox.checked = !want; toast(r.error, 'er'); } else toast(want ? 'Windows sign-in is now required' : 'Windows sign-in turned off', 'ok');
+    reqBusy = true;
+    try {
+      const r = await hc.setAuthRequired(want);
+      if (!r.ok) { reqBox.checked = !want; toast(r.error, 'er'); } else toast(want ? 'Windows sign-in is now required' : 'Windows sign-in turned off', 'ok');
+    } finally { reqBusy = false; }
   });
   lockBtn.addEventListener('click', () => { if (authLocked()) unlockInteractive(); else hc.lock(); });
   const secCard = el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Security' })),
@@ -566,7 +572,8 @@ function pageSystem() {
     node,
     render(st) {
       if (st.auth) {
-        reqBox.checked = st.auth.enabled; reqBox.disabled = !st.auth.available;
+        if (!reqBusy) reqBox.checked = st.auth.enabled;
+        reqBox.disabled = !st.auth.available;
         secMsg.textContent = st.auth.available ? (st.auth.required ? (authLocked() ? 'Currently locked.' : 'Currently unlocked.') : 'Protection is off.') : 'Windows sign-in is only available on Windows - protection is inactive here.';
         lockBtn.disabled = !st.auth.required;
         if (document.activeElement !== methodSel) methodSel.value = st.auth.method || 'auto';
