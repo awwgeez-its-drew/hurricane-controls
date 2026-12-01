@@ -1,0 +1,29 @@
+{
+  "name": "hurricane-mobile",
+  "version": "0.1.0",
+  "description": "Android app for the Hurricane Controls siren controller and Weather Watcher",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "web": "node scripts/build-web.js",
+    "sync": "npm run web && cap sync android",
+    "test": "node test/run.js",
+    "test:ui": "npm run web && xvfb-run -a node test/ui-mobile.js",
+    "test:java": "bash android-tests/run.sh"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.7",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.3.7",
+    "@aparajita/capacitor-biometric-auth": "^10.0.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.7",
+    "electron": "^33.2.0",
+    "esbuild": "^0.28.0",
+    "playwright": "1.49.0",
+    "ws": "^8.18.0"
+  }
+}

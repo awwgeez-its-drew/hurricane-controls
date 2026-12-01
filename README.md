@@ -60,6 +60,13 @@ component test, logs, every setting, OTA updates. No firmware changes needed.
 Download the installer or portable `.exe` from the [Releases page](https://github.com/awwgeez-its-drew/hurricane-controls/releases)
 (tags named `dashboard-v*`).
 
+## Android app
+
+[`mobile/`](mobile/README.md) is the dashboard's phone twin (Android 13+): the same control of both boards,
+fingerprint/screen-lock before anything that moves or changes, and the Weather Watcher's ntfy alerts as phone
+notifications. No firmware changes needed. Install the APK from the
+[Releases page](https://github.com/awwgeez-its-drew/hurricane-controls/releases) (tags `android-v*`).
+
 ## Hardware requirements
 
 - ESP32 dev board

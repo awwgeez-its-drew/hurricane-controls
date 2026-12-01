@@ -372,7 +372,7 @@ function pageSiren() {
 
   // Run log
   const logBody = el('div'); const totals = el('div', { class: 'row' });
-  const csvBtn = el('button', { class: 'btn', text: 'Export full log (CSV)', onclick: () => exportCsv('siren') });
+  const csvBtn = el('button', { class: 'btn desktop-only', text: 'Export full log (CSV)', onclick: () => exportCsv('siren') });
   const logTab = el('div', { class: 'card stack' }, el('header', null, el('h2', { text: 'Run log' }), csvBtn), totals, logBody);
   async function loadLog() {
     const r = await hc.req('siren', 'GET', '/log');
@@ -438,7 +438,7 @@ function pageWW() {
     const r = await hc.req('ww', 'POST', '/test-link');
     toast(r.status === 200 ? 'Link test started - result appears in Status' : (r.error || 'Failed'), r.status === 200 ? 'ok' : 'er');
   } });
-  const csvBtn = el('button', { class: 'btn', text: 'Export alert log (CSV)', onclick: () => exportCsv('ww') });
+  const csvBtn = el('button', { class: 'btn desktop-only', text: 'Export alert log (CSV)', onclick: () => exportCsv('ww') });
 
   const ed = settingsEditor('ww', WW_SCHEMA, { onLoaded: (j) => { tokenState.textContent = j.ntfyHasToken ? 'A token is stored on the board.' : 'No token stored.'; } });
   const tokenIn = el('input', { type: 'password', autocomplete: 'off', placeholder: 'New access token' });
@@ -521,7 +521,7 @@ function pageSystem() {
     }
 
     const actions = el('div', { class: 'row' },
-      el('button', { class: 'btn', text: 'Update firmware…', onclick: async () => {
+      el('button', { class: 'btn desktop-only', text: 'Update firmware…', onclick: async () => {
         otaBar.hidden = false; otaBar.value = 0; otaMsg.className = 'msg'; otaMsg.textContent = '';
         const r = await hc.ota(id);
         otaBar.hidden = true;
@@ -606,20 +606,21 @@ function pageSystem() {
     reqBusy = true;
     try {
       const r = await hc.setAuthRequired(want);
-      if (!r.ok) { reqBox.checked = !want; toast(r.error, 'er'); } else toast(want ? 'Windows sign-in is now required' : 'Windows sign-in turned off', 'ok');
+      if (!r.ok) { reqBox.checked = !want; toast(r.error, 'er'); } else toast(want ? SIGNIN + ' is now required' : SIGNIN + ' turned off', 'ok');
     } finally { reqBusy = false; }
   });
   lockBtn.addEventListener('click', () => { if (authLocked()) unlockInteractive(); else hc.lock(); });
   const secCard = el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Security' })),
-    el('div', { class: 'field check' }, reqBox, el('div', null, el('label', { for: 'reqAuth', text: 'Require Windows sign-in to start the siren or change settings' }),
+    el('div', { class: 'field check' }, reqBox, el('div', null, el('label', { for: 'reqAuth', text: IS_ANDROID ? 'Require fingerprint, face or screen lock to start the siren or change settings' : 'Require Windows sign-in to start the siren or change settings' }),
       el('div', { class: 'sub', text: 'One sign-in unlocks the controls for 5 minutes. STOP and viewing status never need it.' }))),
-    el('div', { class: 'field', style: 'max-width:520px' }, el('label', { for: 'authMethod', text: 'Sign-in method' }), methodSel),
+    el('div', { class: 'field desktop-only', style: 'max-width:520px' }, el('label', { for: 'authMethod', text: 'Sign-in method' }), methodSel),
     el('p', { class: 'hint', text: 'Requires sign-in: starting any run mode, TEST MODE, panel lock, settings, passwords, Wi-Fi, firmware, restart, and editing the saved connections above.' }),
     el('div', { class: 'row' }, lockBtn), secMsg);
   const node = el('div', { class: 'page' }, el('div', { class: 'grid g2' },
     mkCard('siren', 'Siren Controller', 'default Siren123! - change it'),
     mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), secCard, encNote);
   hc.onOta(({ id, sent, total }) => { const c = cards[id]; if (c) { c.otaBar.hidden = false; c.otaBar.value = Math.round(sent * 100 / total); } });
+  if (typeof hcMobile !== 'undefined') hcMobile.extendSystemPage(node);   // the Android app adds its phone-alerts card
   let loaded = false;
   const prefilled = { siren: false, ww: false };
   async function loadCfg() {
@@ -637,7 +638,7 @@ function pageSystem() {
       }
       card.setHost(c[id].host);
     }
-    encNote.textContent = c.encrypted ? 'Passwords are stored encrypted for your Windows account.' : 'Note: OS encryption is unavailable here, so saved passwords are stored obfuscated, not encrypted.';
+    encNote.textContent = c.encrypted ? (IS_ANDROID ? 'Passwords are stored encrypted in the Android Keystore.' : 'Passwords are stored encrypted for your Windows account.') : 'Note: OS encryption is unavailable here, so saved passwords are stored obfuscated, not encrypted.';
     loaded = true;
   }
   return {
@@ -646,7 +647,7 @@ function pageSystem() {
       if (st.auth) {
         if (!reqBusy) reqBox.checked = st.auth.enabled;
         reqBox.disabled = !st.auth.available;
-        secMsg.textContent = st.auth.available ? (st.auth.required ? (authLocked() ? 'Currently locked.' : 'Currently unlocked.') : 'Protection is off.') : 'Windows sign-in is only available on Windows - protection is inactive here.';
+        secMsg.textContent = st.auth.available ? (st.auth.required ? (authLocked() ? 'Currently locked.' : 'Currently unlocked.') : 'Protection is off.') : (IS_ANDROID ? 'Set a screen lock (PIN, pattern or fingerprint) in Android settings to use this protection - it is inactive until then.' : 'Windows sign-in is only available on Windows - protection is inactive here.');
         lockBtn.disabled = !st.auth.required;
         if (document.activeElement !== methodSel) methodSel.value = st.auth.method || 'auto';
         methodSel.disabled = !st.auth.available;

@@ -1,0 +1,20 @@
+**Hurricane Controls for Android**: control the siren controller **and** the Weather Watcher from your phone, and get the Weather Watcher's ntfy alerts as notifications. It uses the boards' existing web API, so **no firmware changes are needed**. Requires **Android 13 or newer**.
+
+### What it does
+- **Overview:** live siren state, a colour-coded banner of active warnings and watches, hold-to-confirm WAIL / ATTACK / FAST WAIL, and an always-on full-width **STOP** bar on every screen.
+- **Siren and Weather pages:** press-and-hold MANUAL, Growl test, panel lock, TEST MODE, run log, alert history and the settings (including the Weather Watcher's notification priorities).
+- **Fingerprint / face / screen-lock** before starting the siren or changing settings; one unlock lasts 5 minutes. STOP never needs it.
+- **Phone alerts:** shows your ntfy topic's notifications on the phone, even when the app is closed.
+
+### Install
+1. Download `HurricaneControls-*.apk` below on your phone and open it. Android will ask you to allow installing from this source, and Play Protect may warn about an unrecognised app: this app isn't on Google Play. `SHA256SUMS.txt` lists the file's checksum.
+2. Open the app. The first screen is pre-filled with the factory defaults (`hurricane.local` / `Siren123!` and `weather-watcher.local` / `Weather123!`); press **Save & connect** and change the passwords. **If a `.local` name doesn't connect, use the board's IP address.**
+3. For alerts: on **Setup → Phone alerts** press **Fill from Weather Watcher**, **Save**, allow notifications, and press **Allow in background**.
+
+### Things to know
+- Phone alerts keep a small background connection open, so Android shows a permanent "Listening for alerts" notification. It is less dependable than the official ntfy app (which uses Google push); the card has an **Open in the ntfy app** button, and keeping both is a good idea. This is an extra layer, not a replacement for outdoor sirens, NOAA Weather Radio or Wireless Emergency Alerts.
+- Firmware updates and CSV export are not in the phone app; use the Windows app or the boards' own pages.
+- To control the boards away from home you need a VPN into your home network. The boards use plain HTTP.
+
+### Safety
+This app is not a safety device; keep your independent hardware E-stop. Start modes need a deliberate hold, MANUAL runs only while held (the board's own failsafe stops it if the phone loses contact), and STOP is sent immediately and never queued. Automated tests run against simulated boards, so **this is a first release: do a bench check with the siren safely unpowered**, and confirm that notifications arrive on your phone, before relying on it. See the [app README](https://github.com/awwgeez-its-drew/hurricane-controls/blob/main/mobile/README.md).

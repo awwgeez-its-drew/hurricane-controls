@@ -174,7 +174,11 @@ function strongPw(pw) {
   return pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw);
 }
 
-// ── Windows sign-in state (pushed from the main process, which enforces it) ──
+// ── Platform wording: the same UI runs in the Windows app and the Android app ──
+const IS_ANDROID = (typeof hc !== 'undefined' && hc.platform) === 'android';
+const SIGNIN = IS_ANDROID ? 'Device unlock' : 'Windows sign-in';
+
+// ── Sign-in state (pushed from the app's main side, which enforces it) ──
 const AUTH = { required: false, until: 0, available: false, enabled: true };
 const authLocked = () => AUTH.required && Date.now() >= AUTH.until;
 async function unlockInteractive() {

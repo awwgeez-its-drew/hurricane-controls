@@ -29,9 +29,9 @@ Older stuff.
 """
 
 
-def fake_repo(main=CONFIG_MAIN, ww=CONFIG_WW, changelog=CHANGELOG, pkg="1.0.0"):
+def fake_repo(main=CONFIG_MAIN, ww=CONFIG_WW, changelog=CHANGELOG, pkg="1.0.0", android="0.1.0"):
     files = {"src/config.h": main, "weather-watcher/src/config.h": ww, "CHANGELOG.md": changelog,
-             "dashboard/package.json": json.dumps({"version": pkg})}
+             "dashboard/package.json": json.dumps({"version": pkg}), "mobile/package.json": json.dumps({"version": android})}
     return lambda path: files[path]
 
 
@@ -177,6 +177,37 @@ class DashboardPlan(Base):
             self.assertEqual(rt.plan_dashboard(dict(e, VERSION=""), self.has_tag)["tag"], "", e)
 
 
+class AndroidPlan(Base):
+    def env(self, **kw):
+        base = {"EVENT_NAME": "workflow_dispatch", "REF": "refs/heads/main", "REF_NAME": "main", "VERSION": "0.1.0"}
+        base.update(kw)
+        return base
+
+    def test_button_release(self):
+        self.assertEqual(rt.plan_android(self.env(), self.no_tag),
+                         dict(tag="android-v0.1.0", name="Hurricane Controls for Android v0.1.0", version="0.1.0"))
+
+    def test_guards(self):
+        for kw, rx in [(dict(VERSION="0.1"), "must look like"), (dict(REF="refs/heads/other"), "main branch"),
+                       (dict(VERSION="0.2.0"), "mobile/package.json says 0.1.0")]:
+            with self.assertRaisesRegex(rt.ReleaseError, rx):
+                rt.plan_android(self.env(**kw), self.no_tag)
+        with self.assertRaisesRegex(rt.ReleaseError, "already exists"):
+            rt.plan_android(self.env(), self.has_tag)
+
+    def test_blank_version_only_builds_and_other_tags_are_not_ours(self):
+        self.assertEqual(rt.plan_android(self.env(VERSION=""), self.no_tag)["tag"], "")
+        for ref in ["refs/tags/dashboard-v1.0.0", "refs/tags/v2.1.0"]:
+            e = {"EVENT_NAME": "push", "REF": ref, "REF_NAME": ref.split("/")[-1], "VERSION": ""}
+            self.assertEqual(rt.plan_android(e, self.has_tag)["tag"], "", ref)
+        e = {"EVENT_NAME": "push", "REF": "refs/tags/android-v0.1.0", "REF_NAME": "android-v0.1.0", "VERSION": ""}
+        self.assertEqual(rt.plan_android(e, self.has_tag)["tag"], "android-v0.1.0")
+
+    def test_the_dashboard_and_android_tags_do_not_trigger_each_other(self):
+        e = {"EVENT_NAME": "push", "REF": "refs/tags/android-v0.1.0", "REF_NAME": "android-v0.1.0", "VERSION": ""}
+        self.assertEqual(rt.plan_dashboard(e, self.has_tag)["tag"], "")
+
+
 class RealRepo(unittest.TestCase):
     """The repository's own files must satisfy the assumptions the tooling makes."""
 
@@ -191,6 +222,9 @@ class RealRepo(unittest.TestCase):
 
     def test_dashboard_version_is_semver(self):
         self.assertRegex(json.loads(rt.read("dashboard/package.json"))["version"], rt.SEMVER)
+
+    def test_android_version_is_semver(self):
+        self.assertRegex(json.loads(rt.read("mobile/package.json"))["version"], rt.SEMVER)
 
 
 if __name__ == "__main__":

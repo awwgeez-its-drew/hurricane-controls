@@ -1,0 +1,70 @@
+/* Phone layout. Loaded after the shared dashboard stylesheet (the same UI as the Windows app). */
+html.mobile{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html.mobile,html.mobile body{overscroll-behavior:none;overflow:hidden;height:100%;position:fixed;inset:0;width:100%}
+.desktop-only{display:none !important}
+.hold,.stopbar,#nav button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* one column; the tab bar and STOP bar live at the bottom */
+html.mobile #app{display:flex;flex-direction:column;height:100dvh}
+html.mobile #main{flex:1;min-height:0;height:auto}
+html.mobile #top{padding:calc(8px + env(safe-area-inset-top)) 12px 8px;gap:8px;flex-wrap:wrap;min-height:0}
+html.mobile .top-right{margin-left:0;flex:1 1 100%;max-width:100%;flex-wrap:wrap;gap:6px}
+html.mobile .top-alerts{flex:1 1 100%}
+html.mobile #pages{padding:12px 12px 8px}
+html.mobile .page{max-width:none}
+html.mobile .grid{gap:12px}
+html.mobile .g2,html.mobile .g3,html.mobile .ov-grid{grid-template-columns:1fr}
+html.mobile .card{padding:14px}
+html.mobile .brand,html.mobile .side-foot{display:none}
+
+html.mobile #side{flex:none;padding:0;border-right:0;border-top:1px solid var(--line);background:#0b0e13}
+html.mobile #nav{flex-direction:row;gap:0}
+html.mobile #nav button{flex:1;justify-content:center;gap:6px;padding:12px 4px;border-radius:0;font-size:13px;text-align:center;box-shadow:none}
+html.mobile #nav button.on{box-shadow:inset 0 3px 0 var(--accent)}
+
+html.mobile .stopbar{min-height:64px;padding-bottom:env(safe-area-inset-bottom)}
+html.mobile .stopbar .sl b{font-size:26px}
+
+/* status hero */
+html.mobile .hero{min-height:120px;padding:12px;gap:8px}
+html.mobile .hero .txt{gap:14px}
+html.mobile .hero .mode{font-size:24px}
+html.mobile .hero .timer{font-size:28px}
+html.mobile .siren-art{width:112px;height:112px}
+html.mobile .relay{min-width:0;padding:6px 4px}
+
+/* run-mode buttons: three across on the overview, two across on the Siren page */
+html.mobile .modes{grid-template-columns:repeat(2,1fr);gap:8px}
+html.mobile .modes .hold{min-height:96px;font-size:15px;padding:10px 4px}
+html.mobile .modes.big{grid-template-columns:repeat(3,1fr)}
+html.mobile .modes.big .hold{min-height:104px;font-size:15px;padding:10px 4px}
+html.mobile .modes.big .hold small,html.mobile .modes .hold small{font-size:10.5px}
+html.mobile .hold .wf,html.mobile .modes.big .hold .wf{width:72px;height:22px;margin-bottom:6px}
+html.mobile .comps{grid-template-columns:1fr;gap:8px}
+html.mobile .comp{min-height:76px}
+html.mobile .lockbtn2{width:100%}
+
+/* warnings banner */
+html.mobile .wrow{padding:10px 12px;gap:8px}
+html.mobile .wrow .ev{font-size:16px}
+html.mobile .warnbanner .wb-head{padding:8px 12px}
+
+/* tabs scroll sideways instead of wrapping */
+html.mobile .tabs{overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+html.mobile .tabs button{flex:none}
+
+/* tables and forms */
+html.mobile .scroll{max-height:60vh}
+html.mobile table{font-size:12px}
+html.mobile .fgrid{grid-template-columns:1fr}
+html.mobile .checks{grid-template-columns:1fr}
+html.mobile .savebar{bottom:-8px}
+html.mobile .dlg{width:calc(100vw - 24px)}
+html.mobile #toast{left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));align-items:stretch}
+html.mobile .toast{max-width:none}
+html.mobile .chip{font-size:12px;padding:3px 9px}
+html.mobile .kv{grid-template-columns:auto 1fr;gap:4px 10px}
+
+/* No visible scrollbars anywhere: content still scrolls by touch */
+html.mobile *{scrollbar-width:none;-ms-overflow-style:none}
+html.mobile *::-webkit-scrollbar{display:none;width:0;height:0}

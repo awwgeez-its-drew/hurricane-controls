@@ -6,3 +6,6 @@
 .claude/settings.local.json
 dashboard/node_modules
 dashboard/dist
+
+__pycache__/
+*.pyc

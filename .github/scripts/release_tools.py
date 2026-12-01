@@ -10,7 +10,8 @@ shell), are validated here, and a bad request fails *before* any build starts.
 Subcommands (inputs come from the environment):
   check-boards      VERSION [WW_VERSION] [SUMMARY] REF  -> validates, sets step outputs
   notes-boards      MAIN_VERSION WW_VERSION OUT         -> writes the release notes (markdown)
-  plan-dashboard    EVENT_NAME REF REF_NAME VERSION     -> decides whether to publish a release
+  plan-dashboard    EVENT_NAME REF REF_NAME VERSION     -> decides whether to publish the Windows app
+  plan-android      EVENT_NAME REF REF_NAME VERSION     -> decides whether to publish the Android app
 """
 import json
 import os
@@ -140,37 +141,50 @@ def check_boards(env, exists=tag_exists):
     return dict(main=version, ww=ww, tag=tag, title=title)
 
 
-# ── dashboard ───────────────────────────────────────────────────────────────
-def plan_dashboard(env, exists=tag_exists):
-    """Decide whether this run publishes a release. Returns tag/name/version ('' = just build)."""
+# ── apps (Windows dashboard, Android app) ───────────────────────────────────
+def plan_app(env, exists, tag_prefix, pkg_path, product):
+    """Decide whether this run publishes a release of an app. Returns tag/name/version ('' = just build).
+
+    A release is published by (a) pushing a tag '<tag_prefix><version>', or (b) running the workflow by hand
+    with a version. Either way the version must equal the one in the app's package.json, because the build
+    (and the file names) come from it.
+    """
     event = env.get("EVENT_NAME") or ""
     ref = env.get("REF") or ""
     ref_name = env.get("REF_NAME") or ""
     version = (env.get("VERSION") or "").strip()
-    pkg = json.loads(read("dashboard/package.json"))["version"]
+    pkg = json.loads(read(pkg_path))["version"]
     none = dict(tag="", name="", version="")
 
-    if event == "push" and ref.startswith("refs/tags/dashboard-v"):
-        v = ref_name[len("dashboard-v"):]
+    if event == "push" and ref.startswith("refs/tags/" + tag_prefix):
+        v = ref_name[len(tag_prefix):]
         require_semver("the tag version", v)
         if v != pkg:
-            raise ReleaseError(f"tag {ref_name} does not match dashboard/package.json version {pkg}. The installer "
-                               "files are named from package.json, so bump it first (or tag dashboard-v" + pkg + ").")
-        return dict(tag=ref_name, name=f"Hurricane Controls Dashboard v{v}", version=v)
+            raise ReleaseError(f"tag {ref_name} does not match {pkg_path} version {pkg}. The files are named from "
+                               f"it, so bump it first (or tag {tag_prefix}{pkg}).")
+        return dict(tag=ref_name, name=f"{product} v{v}", version=v)
 
     if event == "workflow_dispatch" and version:
         require_semver("version", version)
         if ref != MAIN_BRANCH_REF:
             raise ReleaseError(f"run this workflow from the main branch (started from {ref or 'unknown'}) to publish a release")
         if version != pkg:
-            raise ReleaseError(f"you asked for {version} but dashboard/package.json says {pkg}. "
+            raise ReleaseError(f"you asked for {version} but {pkg_path} says {pkg}. "
                                "Bump the version in a merged PR first, so the files and the tag agree.")
-        tag = f"dashboard-v{version}"
+        tag = f"{tag_prefix}{version}"
         if exists(tag):
             raise ReleaseError(f"the tag {tag} already exists. Pick a new version, or delete the old tag/release first.")
-        return dict(tag=tag, name=f"Hurricane Controls Dashboard v{version}", version=version)
+        return dict(tag=tag, name=f"{product} v{version}", version=version)
 
     return none
+
+
+def plan_dashboard(env, exists=tag_exists):
+    return plan_app(env, exists, "dashboard-v", "dashboard/package.json", "Hurricane Controls Dashboard")
+
+
+def plan_android(env, exists=tag_exists):
+    return plan_app(env, exists, "android-v", "mobile/package.json", "Hurricane Controls for Android")
 
 
 # ── command line ────────────────────────────────────────────────────────────
@@ -187,6 +201,8 @@ def main(argv):
             print(f"wrote {out} ({len(notes)} bytes)")
         elif cmd == "plan-dashboard":
             set_outputs(**plan_dashboard(os.environ))
+        elif cmd == "plan-android":
+            set_outputs(**plan_android(os.environ))
         else:
             print(__doc__)
             return 2
