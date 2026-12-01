@@ -17,6 +17,19 @@ wrong thing. The checks live in `.github/scripts/release_tools.py` and are unit-
 Leaving the version blank just rebuilds the installer as a downloadable workflow artifact.
 Pushing a `dashboard-v<version>` tag by hand does the same as the button.
 
+## Android app (`android-v<version>`)
+
+One-time setup: create the signing key and add four repository secrets, as described in
+[`mobile/README.md`](../mobile/README.md#releasing-needs-a-signing-key-once). Without them the workflow
+**refuses** to release (it never publishes a debug-signed APK).
+
+1. In a PR, set `"version"` in `mobile/package.json`. Merge it.
+2. **Actions > Android > Run workflow**, from `main`, and type the same version, e.g. `0.1.0`
+   (tick **draft** to review first). It tests, builds a signed APK, verifies the signature, creates the tag
+   `android-v<version>` and publishes the release with `mobile/RELEASE_NOTES.md` and a `SHA256SUMS.txt`.
+
+Every push/PR also attaches a debug-signed APK to the workflow run, for trying changes on a phone.
+
 ## Boards (`v<version>`)
 
 1. In a PR, bump `FW_VERSION` in `src/config.h` and `weather-watcher/src/config.h`, and add a

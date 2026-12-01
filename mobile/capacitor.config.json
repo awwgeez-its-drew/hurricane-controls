@@ -1,0 +1,18 @@
+{
+  "appId": "com.hurricanecontrols.dashboard",
+  "appName": "Hurricane Controls",
+  "webDir": "www",
+  "backgroundColor": "#0e1116",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

@@ -34,7 +34,7 @@
       const left = Math.max(0, Math.ceil((AUTH.until - Date.now()) / 1000));
       chip.className = 'chip authchip ' + (left ? 'unlocked' : 'locked');
       chip.textContent = left ? '\uD83D\uDD13 Unlocked ' + fmtClock(left) + ' - click to lock' : '\uD83D\uDD12 Locked - click to unlock';
-      chip.title = left ? 'Lock the controls now' : 'Sign in with Windows to start the siren or change settings (STOP is always available)';
+      chip.title = left ? 'Lock the controls now' : ((IS_ANDROID ? 'Unlock with your fingerprint, face or screen lock' : 'Sign in with Windows') + ' to start the siren or change settings (STOP is always available)');
     }
     $('#topSiren').replaceChildren(el('i', { class: 'dot ' + connDot(s) }), 'Siren: ' + (s ? CONN_TEXT[s.conn] : '…'));
     $('#topWw').replaceChildren(el('i', { class: 'dot ' + connDot(w) }), 'Weather Watcher: ' + (w ? CONN_TEXT[w.conn] : '…'));

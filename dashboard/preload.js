@@ -8,6 +8,7 @@ const on = (ch, cb) => {
 };
 
 contextBridge.exposeInMainWorld('hc', {
+  platform: 'windows',
   state: () => ipcRenderer.invoke('state:get'),
   onState: (cb) => on('state', cb),
   onOta: (cb) => on('ota:progress', cb),
