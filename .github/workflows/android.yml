@@ -97,6 +97,10 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default list includes a package named "tools" that Google no longer publishes, which
+          # fails the step. Name what we need (Gradle fetches the matching build-tools itself).
+          packages: platform-tools platforms;android-36
       - run: npm ci
       - name: Build the web app and sync it into the Android project
         run: npm run sync
