@@ -490,6 +490,7 @@ function pageSystem() {
     const host = el('input', { type: 'text', placeholder: 'e.g. 192.168.1.50 or hurricane.local', autocomplete: 'off' });
     const pw = el('input', { type: 'password', placeholder: defaultHint, autocomplete: 'off' });
     const out = el('span', { class: 'msg' });
+    const note = el('p', { class: 'hint', hidden: true, text: 'Pre-filled with the factory defaults for this board. Press Save & connect, then change the password under Maintenance.' });
     const status = el('span', { class: 'chip' });
     const info = el('dl', { class: 'kv' });
     const otaBar = el('progress', { max: '100', value: '0', hidden: true });
@@ -505,7 +506,7 @@ function pageSystem() {
     const save = el('button', { class: 'btn primary', text: 'Save & connect', onclick: async () => {
       const r = await hc.cfgSave({ id, host: host.value, password: pw.value });
       if (!r.ok) { out.className = 'msg er'; out.textContent = r.error; return; }
-      pw.value = ''; pw.placeholder = '(saved - leave blank to keep)';
+      pw.value = ''; pw.placeholder = '(saved - leave blank to keep)'; note.hidden = true;
       out.className = 'msg ok'; out.textContent = 'Saved. Connecting…';
     } });
 
@@ -581,10 +582,11 @@ function pageSystem() {
     const node = el('section', { class: 'card stack' },
       el('header', null, el('h2', null, board), status),
       el('div', { class: 'fgrid' }, el('div', { class: 'field' }, el('label', { text: 'Address' }), host), el('div', { class: 'field' }, el('label', { text: 'Web password' }), pw)),
+      note,
       el('div', { class: 'row' }, test, save, el('button', { class: 'btn', text: 'Reconnect', onclick: () => hc.reconnect(id) }), out),
       el('h3', { text: 'Device' }), info,
       el('h3', { text: 'Maintenance' }), actions, otaBar, otaMsg);
-    cards[id] = { node, host, pw, status, loadInfo, otaBar, otaMsg, setHost(v) { lastHost = v; } };
+    cards[id] = { node, host, pw, note, status, loadInfo, otaBar, otaMsg, setHost(v) { lastHost = v; } };
     return node;
   };
 
@@ -619,12 +621,21 @@ function pageSystem() {
     mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), secCard, encNote);
   hc.onOta(({ id, sent, total }) => { const c = cards[id]; if (c) { c.otaBar.hidden = false; c.otaBar.value = Math.round(sent * 100 / total); } });
   let loaded = false;
+  const prefilled = { siren: false, ww: false };
   async function loadCfg() {
     const c = await hc.cfgGet();
     for (const id of ['siren', 'ww']) {
-      if (document.activeElement !== cards[id].host) cards[id].host.value = c[id].host;
-      cards[id].setHost(c[id].host);
-      cards[id].pw.placeholder = c[id].hasPassword ? '(saved - leave blank to keep)' : cards[id].pw.placeholder;
+      const card = cards[id];
+      if (c[id].prefill && !prefilled[id]) {
+        // First run: offer the factory defaults as a pre-filled form (never saved until you press Save & connect).
+        card.host.value = c[id].prefill.host; card.pw.value = c[id].prefill.password; prefilled[id] = true;
+        card.note.hidden = false;
+      } else if (!c[id].prefill) {
+        card.note.hidden = true;
+        if (document.activeElement !== card.host) card.host.value = c[id].host;
+        card.pw.placeholder = c[id].hasPassword ? '(saved - leave blank to keep)' : card.pw.placeholder;
+      }
+      card.setHost(c[id].host);
     }
     encNote.textContent = c.encrypted ? 'Passwords are stored encrypted for your Windows account.' : 'Note: OS encryption is unavailable here, so saved passwords are stored obfuscated, not encrypted.';
     loaded = true;

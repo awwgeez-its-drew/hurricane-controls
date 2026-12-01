@@ -7,6 +7,9 @@ by the release they shipped in.
 
 ## Unreleased
 
+- **Run-mode icons in the main board's web UI** now match the Windows dashboard:
+  a small waveform above WAIL (ramps low to high), ATTACK (low-high-low twice),
+  FAST WAIL (three times) and START GROWL TEST (square wave). MANUAL has none.
 - **Tornado Emergency naming** (both boards + dashboard): a Tornado Warning
   carrying the CATASTROPHIC damage tag is now shown as **Tornado Emergency**
   wherever it is displayed to a person: the Weather Watcher dashboard, the

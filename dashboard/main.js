@@ -12,6 +12,13 @@ const BOARDS = {
   siren: { kind: 'siren', label: 'Siren Controller' },
   ww: { kind: 'ww', label: 'Weather Watcher' },
 };
+// Factory defaults from the firmware (src/settings.h, weather-watcher/src/settings.h, README).
+// Offered only as a pre-filled form on first run: nothing is saved or sent until you press
+// "Save & connect", so the app never logs in to a name on your network on its own.
+const FACTORY_DEFAULTS = {
+  siren: { host: 'hurricane.local', password: 'Siren123!' },
+  ww: { host: 'weather-watcher.local', password: 'Weather123!' },
+};
 let cfgPath;
 let cfg = { siren: { host: '', password: '' }, ww: { host: '', password: '' }, security: { requireAuth: true, method: 'auto' } };
 
@@ -106,7 +113,10 @@ function ipc() {
 
   ipcMain.handle('cfg:get', () => {
     const out = {};
-    for (const id of Object.keys(BOARDS)) out[id] = { host: cfg[id].host, hasPassword: !!cfg[id].password };
+    for (const id of Object.keys(BOARDS)) {
+      const saved = !!(cfg[id].host || cfg[id].password);
+      out[id] = { host: cfg[id].host, hasPassword: !!cfg[id].password, prefill: saved ? null : FACTORY_DEFAULTS[id] };
+    }
     out.encrypted = safeStorage.isEncryptionAvailable();
     return out;
   });

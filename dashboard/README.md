@@ -22,9 +22,12 @@ npm install
 npm start
 ```
 
-On first launch it opens **Connections & System**: enter each board's address
-(IP or `hostname.local`) and web password, then **Save & connect**.
-Defaults are in the main README (`Siren123!` / `Weather123!`), change them.
+On first launch it opens **Connections & System** with each board's factory defaults
+pre-filled: `hurricane.local` / `Siren123!` for the siren controller and
+`weather-watcher.local` / `Weather123!` for the Weather Watcher. Nothing is saved or sent
+until you press **Save & connect** (change the passwords afterwards under Maintenance, and
+edit the address if your boards use an IP address or a different name). Later launches
+use what you saved.
 
 ### Try it without hardware
 
@@ -118,7 +121,8 @@ Limits, honestly:
 
 ```bash
 npm test          # client vs. behavioural mock of both boards (sessions, lockout, failsafes, OTA...)
-npm run test:ui   # real Electron app + Playwright against the mocks (Linux: needs xvfb); includes the sign-in gate
+npm run test:ui   # real Electron app + Playwright against the mocks (Linux: needs xvfb): main UI, sign-in gate, first run,
+                  # and a check that the boards' own web UI draws the same run-mode icons
 ```
 
 The mocks follow `src/webserver.h` and `weather-watcher/src/webserver.h`; they are

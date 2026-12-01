@@ -31,8 +31,8 @@ jobs:
         run: npm test
       - name: System libraries Electron needs on a headless runner
         run: sudo npx --yes playwright@1.49.0 install-deps chromium
-      - name: UI test (real Electron app + mock boards)
-        run: xvfb-run -a node test/ui-smoke.js
+      - name: UI tests (real Electron app + mock boards: main, Windows sign-in gate, first run)
+        run: npm run test:ui
 
   windows:
     needs: test
