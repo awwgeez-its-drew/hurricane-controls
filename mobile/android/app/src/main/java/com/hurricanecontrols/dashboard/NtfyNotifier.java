@@ -11,6 +11,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 
 import androidx.core.app.NotificationCompat;
@@ -68,6 +70,13 @@ final class NtfyNotifier {
         nm.createNotificationChannel(min);
     }
 
+    private static final int ACCENT = 0xFFE0A800;   // siren yellow; tints the small icon in the shade
+
+    /** The full-colour siren (same art as the app icon), shown beside the alert text. */
+    private static Bitmap largeIcon(Context c) {
+        try { return BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher); } catch (RuntimeException e) { return null; }
+    }
+
     private static PendingIntent openApp(Context c) {
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -77,6 +86,7 @@ final class NtfyNotifier {
     static Notification listening(Context c, String text) {
         return new NotificationCompat.Builder(c, CH_LISTEN)
                 .setSmallIcon(R.drawable.ic_stat_siren)
+                .setColor(ACCENT)
                 .setContentTitle("Listening for alerts")
                 .setContentText(text)
                 .setContentIntent(openApp(c))
@@ -118,6 +128,8 @@ final class NtfyNotifier {
         String title = NtfyProtocol.titleOf(m);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, channelFor(level))
                 .setSmallIcon(R.drawable.ic_stat_siren)
+                .setColor(ACCENT)
+                .setLargeIcon(largeIcon(c))
                 .setContentTitle(title)
                 .setContentText(m.body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(m.body))
