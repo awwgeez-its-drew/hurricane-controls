@@ -1,16 +1,33 @@
 name: Dashboard
 
-# Tests the desktop dashboard (dashboard/) against the mock boards on Linux,
-# then builds the Windows installer + portable .exe on a Windows runner and
-# uploads them as a workflow artifact. Pushing a tag like dashboard-v1.0.0 also
-# attaches them to a GitHub release.
+# Tests the desktop dashboard (dashboard/) against the mock boards on Linux, then builds
+# the Windows installer + portable .exe on a Windows runner and uploads them as a workflow
+# artifact.
+#
+# Releasing (either way publishes a GitHub release with the files, notes and checksums):
+#   * Actions tab > Dashboard > Run workflow, type the version (e.g. 1.0.0). It must equal
+#     "version" in dashboard/package.json and the workflow must be run from main; the tag
+#     dashboard-v<version> is created for you.
+#   * or push a tag by hand: dashboard-v<version> (same version rule).
+# Leave the version blank to just rebuild the installer as an artifact (no release).
 on:
   push:
     branches: [main]
     tags: ["dashboard-v*"]
-    paths: ["dashboard/**", ".github/workflows/dashboard.yml"]
+    paths: ["dashboard/**", ".github/workflows/dashboard.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["dashboard/**", ".github/workflows/dashboard.yml"]
+    paths: ["dashboard/**", ".github/workflows/dashboard.yml", ".github/scripts/**"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.0.0 (must match dashboard/package.json). Blank = build only."
+        required: false
+        type: string
+      draft:
+        description: "Create the release as a draft to review before publishing"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +37,26 @@ defaults:
     working-directory: dashboard
 
 jobs:
+  # Fails fast on a bad release request, before any build time is spent.
+  plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    outputs:
+      tag: ${{ steps.p.outputs.tag }}
+      name: ${{ steps.p.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide whether this run publishes a release
+        id: p
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          VERSION: ${{ github.event.inputs.version }}
+        run: python3 .github/scripts/release_tools.py plan-dashboard
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -38,7 +75,7 @@ jobs:
         run: npm run test:ui
 
   windows:
-    needs: test
+    needs: [plan, test]
     runs-on: windows-latest
     permissions:
       contents: write    # only this job may create the release
@@ -66,18 +103,16 @@ jobs:
           path: |
             dashboard/dist/*.exe
             dashboard/dist/SHA256SUMS.txt
-      - name: Release name
-        if: startsWith(github.ref, 'refs/tags/dashboard-v')
-        shell: pwsh
-        run: |
-          $v = $env:GITHUB_REF_NAME -replace '^dashboard-', ''
-          "REL_NAME=Hurricane Controls Dashboard $v" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/dashboard-v')
+        if: needs.plan.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          name: ${{ env.REL_NAME }}
+          tag_name: ${{ needs.plan.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.plan.outputs.name }}
+          draft: ${{ github.event.inputs.draft == 'true' }}
           body_path: dashboard/RELEASE_NOTES.md
+          fail_on_unmatched_files: true
           files: |
             dashboard/dist/*.exe
             dashboard/dist/SHA256SUMS.txt

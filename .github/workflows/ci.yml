@@ -64,3 +64,5 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_poll_fault.cpp -o /tmp/test_poll_fault
           /tmp/test_poll_fault
+      - name: Release tooling (version checks and release-note building)
+        run: python3 -m unittest discover -s .github/scripts -v

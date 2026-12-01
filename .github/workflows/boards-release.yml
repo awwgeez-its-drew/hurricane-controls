@@ -1,0 +1,141 @@
+name: Release boards
+
+# Builds both firmware images and creates a DRAFT GitHub release for you to review and
+# publish. Start it from the Actions tab > Release boards > Run workflow.
+#
+# Before you run it (in a merged PR): bump FW_VERSION in src/config.h and
+# weather-watcher/src/config.h, and add a "## <version> / Weather Watcher <version>"
+# section to CHANGELOG.md. The release notes are built from that section and the run is
+# refused if anything disagrees, so a wrong click can't publish the wrong thing.
+#
+# The release is a draft: nothing is public and no tag exists until you press Publish.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Main board version and release tag, e.g. 2.1.0 (tag becomes v2.1.0). Must equal FW_VERSION in src/config.h."
+        required: true
+        type: string
+      ww_version:
+        description: "Weather Watcher version, only if it differs from the above. Must equal FW_VERSION in weather-watcher/src/config.h."
+        required: false
+        type: string
+      summary:
+        description: "Optional one-line summary for the release title"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-boards
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      main: ${{ steps.v.outputs.main }}
+      ww: ${{ steps.v.outputs.ww }}
+      tag: ${{ steps.v.outputs.tag }}
+      title: ${{ steps.v.outputs.title }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release tooling tests
+        run: python3 -m unittest discover -s .github/scripts
+      - name: Validate the request
+        id: v
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          WW_VERSION: ${{ github.event.inputs.ww_version }}
+          SUMMARY: ${{ github.event.inputs.summary }}
+          REF: ${{ github.ref }}
+        run: python3 .github/scripts/release_tools.py check-boards
+
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: main-board
+            dir: .
+            prefix: hurricane-controls
+          - name: weather-watcher
+            dir: weather-watcher
+            prefix: weather-watcher
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+          key: pio-${{ matrix.name }}-${{ hashFiles(format('{0}/platformio.ini', matrix.dir)) }}
+          restore-keys: pio-${{ matrix.name }}-
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+      - name: Build (${{ matrix.name }})
+        working-directory: ${{ matrix.dir }}
+        run: pio run -e esp32dev
+      - name: Name the image
+        env:
+          VERSION: ${{ matrix.name == 'main-board' && needs.check.outputs.main || needs.check.outputs.ww }}
+        run: |
+          mkdir -p out
+          cp "${{ matrix.dir }}/.pio/build/esp32dev/firmware.bin" "out/${{ matrix.prefix }}-v${VERSION}.bin"
+          ls -l out/
+      - name: Sanity-check the image
+        run: |
+          shopt -s nullglob
+          files=(out/*.bin)
+          test "${#files[@]}" = "1"
+          f="${files[0]}"
+          test "$(stat -c%s "$f")" -gt 500000                     # a real OTA image, not an empty/partial file
+          test "$(head -c1 "$f" | od -An -tx1 | tr -d ' ')" = "e9"  # ESP32 image magic byte
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: out/*.bin
+          if-no-files-found: error
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write    # only this job may create the release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: bins
+      - name: Release notes and checksums
+        env:
+          MAIN: ${{ needs.check.outputs.main }}
+          WW: ${{ needs.check.outputs.ww }}
+        run: |
+          shopt -s nullglob
+          files=(bins/*.bin)
+          test "${#files[@]}" = "2"
+          python3 .github/scripts/release_tools.py notes-boards "$MAIN" "$WW" notes.md
+          (cd bins && sha256sum -- *.bin > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Create the draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          tag_name: ${{ needs.check.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.check.outputs.title }}
+          body_path: notes.md
+          fail_on_unmatched_files: true
+          files: |
+            bins/*.bin
+            bins/SHA256SUMS.txt

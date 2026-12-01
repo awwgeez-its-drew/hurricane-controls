@@ -40,8 +40,8 @@ npm start
 
 On a Windows PC: `npm install` then `npm run dist`; the files land in `dashboard/dist/`.
 Or let GitHub build it: the **Dashboard** workflow uploads both `.exe` files as an
-artifact on every push, and attaches them to a release when you push a tag such as
-`dashboard-v1.0.0`.
+artifact on every push, and **Actions > Dashboard > Run workflow** (or pushing a
+`dashboard-v<version>` tag) publishes a release. See [`docs/releasing.md`](../docs/releasing.md).
 
 ## Safety behaviour
 
