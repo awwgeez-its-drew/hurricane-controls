@@ -44,7 +44,7 @@ function Step($m) { Write-Host ''; Write-Host "== $m" -ForegroundColor Cyan }
 function Warn($m) { Write-Host $m -ForegroundColor Yellow }
 function Stop-Script($m) { Write-Host ''; Write-Host "STOPPED: $m" -ForegroundColor Red; exit 1 }
 
-# ── 1. keytool ──────────────────────────────────────────────────────────────
+# ------ 1. keytool ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 function Find-Keytool {
   $cmd = Get-Command keytool -ErrorAction SilentlyContinue
   if ($cmd) { return $cmd.Source }
@@ -81,13 +81,13 @@ if (-not $keytool) {
 }
 Say "Using $keytool"
 
-# ── 2. refuse to overwrite ──────────────────────────────────────────────────
+# ------ 2. refuse to overwrite ------------------------------------------------------------------------------------------------------------------------------------------------------
 $KeystorePath = [IO.Path]::GetFullPath($KeystorePath)
 if (Test-Path -LiteralPath $KeystorePath) {
   Stop-Script "$KeystorePath already exists. Not touching it: replacing the signing key would stop installed copies of the app from updating. Move or rename it if you really want a new one."
 }
 
-# ── 3. password ─────────────────────────────────────────────────────────────
+# ------ 3. password ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 function ConvertTo-Plain([Security.SecureString]$s) {
   $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) }
@@ -109,7 +109,7 @@ if (-not $DryRun) {
   Remove-Variable again, s1, s2
 }
 
-# ── 4. create the keystore ──────────────────────────────────────────────────
+# ------ 4. create the keystore ------------------------------------------------------------------------------------------------------------------------------------------------------
 Step 'Creating the signing key'
 $dn = 'CN=Hurricane Controls, O=Hurricane Controls'
 if ($DryRun) {
@@ -137,7 +137,7 @@ Warn ''
 Warn 'BACK UP hurricane-release.keystore AND the password now (password manager + a second copy of the file).'
 Warn 'If either is lost, everyone must uninstall and reinstall the app to get future updates.'
 
-# ── 5. GitHub secrets ───────────────────────────────────────────────────────
+# ------ 5. GitHub secrets ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 if ($NoGitHub) {
   Say ''
   Say 'Skipped GitHub (-NoGitHub). See mobile/README.md to add the four secrets by hand.'
