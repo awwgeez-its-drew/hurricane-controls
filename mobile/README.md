@@ -66,16 +66,28 @@ channels, the battery dialog). Those are compiled in CI but must be tried on a p
 ## Releasing (needs a signing key, once)
 
 Android only updates an app signed with the same key, so the release APK is signed with a key you keep.
-Create it once and store it as repository secrets:
+Create it once with the helper script (Windows, PowerShell). It installs Java if needed, asks you for a password,
+creates the key, prints its fingerprint and saves the four repository secrets for you:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\mobile\scripts\make-signing-key.ps1
+```
+
+It uses the GitHub command-line tool (`gh`, signed in with `gh auth login`) to save the secrets; without it the
+script puts the keystore text on your clipboard and walks you through pasting it at
+**Settings → Secrets and variables → Actions**. It refuses to overwrite an existing keystore and never prints the
+password. Try `-DryRun` first to see what it would do. The secrets are `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`hurricane`) and `ANDROID_KEY_PASSWORD`.
+
+Prefer to do it by hand?
 
 ```bash
-keytool -genkeypair -v -keystore hurricane-release.keystore -alias hurricane \
+keytool -genkeypair -v -keystore hurricane-release.keystore -alias hurricane -storetype PKCS12 \
         -keyalg RSA -keysize 4096 -validity 10000
 base64 -w0 hurricane-release.keystore        # macOS: base64 -i hurricane-release.keystore
 ```
 
-Add these under **Settings → Secrets and variables → Actions**: `ANDROID_KEYSTORE_BASE64` (the output above),
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`hurricane`) and `ANDROID_KEY_PASSWORD`.
+and add the four secrets yourself (use the same password for the store and the key).
 **Back the keystore file up somewhere safe**: if it is lost, everyone has to uninstall and reinstall.
 
 Then bump `version` in `mobile/package.json`, merge, and run **Actions → Android → Run workflow** with that
