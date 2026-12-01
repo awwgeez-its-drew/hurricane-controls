@@ -1,6 +1,6 @@
 {
   "name": "hurricane-mobile",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Android app for the Hurricane Controls siren controller and Weather Watcher",
   "private": true,
   "license": "MIT",

@@ -1,4 +1,10 @@
-**Hurricane Controls for Android**: control the siren controller **and** the Weather Watcher from your phone, and get the Weather Watcher's ntfy alerts as notifications. It uses the boards' existing web API, so **no firmware changes are needed**. Requires **Android 13 or newer**.
+**Hurricane Controls for Android 0.1.1**: control the siren controller **and** the Weather Watcher from your phone, and get the Weather Watcher's ntfy alerts as notifications. It uses the boards' existing web API, so **no firmware changes are needed**. Requires **Android 13 or newer**.
+
+### What's new in 0.1.1
+- **Alert notifications now use the siren:** the status-bar icon is the siren horn (it was a generic speaker), and each alert shows the full-colour siren beside the text.
+- The title now reads **Hurricane Siren**, with a credits line under the version number.
+
+**Upgrading from the 0.1.0 release:** install the new APK over the old one; your connections and settings are kept (same signing key). If you installed a test (debug) build instead, uninstall it first.
 
 ### What it does
 - **Overview:** live siren state, a colour-coded banner of active warnings and watches, hold-to-confirm WAIL / ATTACK / FAST WAIL, and an always-on full-width **STOP** bar on every screen.
@@ -17,4 +23,4 @@
 - To control the boards away from home you need a VPN into your home network. The boards use plain HTTP.
 
 ### Safety
-This app is not a safety device; keep your independent hardware E-stop. Start modes need a deliberate hold, MANUAL runs only while held (the board's own failsafe stops it if the phone loses contact), and STOP is sent immediately and never queued. Automated tests run against simulated boards, so **this is a first release: do a bench check with the siren safely unpowered**, and confirm that notifications arrive on your phone, before relying on it. See the [app README](https://github.com/awwgeez-its-drew/hurricane-controls/blob/main/mobile/README.md).
+This app is not a safety device; keep your independent hardware E-stop. Start modes need a deliberate hold, MANUAL runs only while held (the board's own failsafe stops it if the phone loses contact), and STOP is sent immediately and never queued. Automated tests run against simulated boards, so **do a bench check with the siren safely unpowered**, and confirm that notifications arrive on your phone, before relying on it. See the [app README](https://github.com/awwgeez-its-drew/hurricane-controls/blob/main/mobile/README.md).
