@@ -60,6 +60,10 @@
   state = await hc.state();
   const cfg = await hc.cfgGet();
   $('#appVer').textContent = 'Dashboard v' + (await hc.info()).version;
+  if (hc.checkUpdate) {   // Windows app only: quietly look for a newer release at startup
+    const u = await hc.checkUpdate();
+    if (u && u.ok && u.available) { const b = $('#updBtn'); b.textContent = 'Update available: v' + u.latest; b.title = 'Open the download page'; b.hidden = false; b.onclick = () => hc.openRelease(u.url); }
+  }
   go(cfg.siren.host || cfg.ww.host ? 'overview' : 'system');
   render();
 })();

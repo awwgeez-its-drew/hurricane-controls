@@ -1,10 +1,12 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, Tray, Notification, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { BoardClient, normalizeHost } = require('./lib/board-client');
 const { AuthGate, protectedReason } = require('./lib/auth-gate');
 const winauth = require('./lib/winauth');
+const updates = require('./lib/update-check');
+const { NotifyEngine } = require('./lib/notify-rules');
 
 // ── config ──────────────────────────────────────────────────────────────────
 // Passwords are encrypted with the OS keystore (Windows DPAPI) when available.
@@ -20,7 +22,8 @@ const FACTORY_DEFAULTS = {
   ww: { host: 'weather-watcher.local', password: 'Weather123!' },
 };
 let cfgPath;
-let cfg = { siren: { host: '', password: '' }, ww: { host: '', password: '' }, security: { requireAuth: true, method: 'auto' } };
+let cfg = { siren: { host: '', password: '' }, ww: { host: '', password: '' }, security: { requireAuth: true, method: 'auto' },
+  notify: { enabled: true, siren: true, alerts: true, boards: true, problems: true, startWithWindows: false } };
 
 function encode(pw) {
   if (!pw) return '';
@@ -43,12 +46,14 @@ function loadCfg() {
     }
     if (raw.security && typeof raw.security.requireAuth === 'boolean') cfg.security.requireAuth = raw.security.requireAuth;
     if (raw.security && raw.security.method === 'password') cfg.security.method = 'password';
+    if (raw.notify) for (const k of Object.keys(cfg.notify)) if (typeof raw.notify[k] === 'boolean') cfg.notify[k] = raw.notify[k];
   } catch (_) { /* first run */ }
 }
 function saveCfg() {
   const out = {};
   for (const id of Object.keys(BOARDS)) out[id] = { host: cfg[id].host, password: encode(cfg[id].password) };
   out.security = { requireAuth: cfg.security.requireAuth, method: cfg.security.method };
+  out.notify = cfg.notify;
   fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
   fs.writeFileSync(cfgPath, JSON.stringify(out, null, 2));
 }
@@ -96,9 +101,55 @@ function makeClient(id) {
   const c = new BoardClient({ id, kind: BOARDS[id].kind, host: cfg[id].host, password: cfg[id].password });
   c.on('change', schedulePush);
   c.on('status', schedulePush);
+  c.on('change', checkNotifications);
+  c.on('status', checkNotifications);
   clients[id] = c;
   return c;
 }
+// ── system notifications + tray ─────────────────────────────────────────────
+// Rules live in lib/notify-rules.js. Test hook (never honoured in a packaged build):
+// HC_TEST_NOTIFY_LOG=<file> appends each notification as a JSON line instead of showing it.
+const engine = new NotifyEngine();
+let tray = null;
+let isQuitting = false;
+const notifyLog = () => (!app.isPackaged && process.env.HC_TEST_NOTIFY_LOG) || '';
+function showWindow() {
+  if (!win || win.isDestroyed()) { createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
+function raise(ev) {
+  const log = notifyLog();
+  if (log) { fs.appendFileSync(log, JSON.stringify({ cat: ev.cat, title: ev.title, body: ev.body }) + '\n'); return; }
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: ev.title, body: ev.body, icon: path.join(__dirname, 'renderer', 'siren.png') });
+  n.on('click', showWindow);
+  n.show();
+}
+function checkNotifications() {
+  const events = engine.update(snapshotAll(), Date.now());
+  if (!cfg.notify.enabled) return;
+  for (const ev of events) if (cfg.notify[ev.cat]) raise(ev);
+}
+function createTray() {
+  try {
+    const img = nativeImage.createFromPath(path.join(__dirname, 'renderer', 'siren.png')).resize({ width: 16, height: 16 });
+    tray = new Tray(img);
+    tray.setToolTip('Hurricane Siren');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Open Hurricane Siren', click: showWindow },
+      { label: 'Send a test notification', click: () => raise({ cat: 'test', title: 'Hurricane Siren test', body: 'If you can read this, notifications work.' }) },
+      { type: 'separator' },
+      { label: 'Quit (stops monitoring)', click: () => app.quit() },
+    ]));
+    tray.on('click', showWindow);
+  } catch (_) { tray = null; }     // no tray available: closing the window then quits, as before
+}
+function applyStartWithWindows() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try { app.setLoginItemSettings({ openAtLogin: !!cfg.notify.startWithWindows, args: ['--hidden'] }); } catch (_) { /* best effort */ }
+}
+
 function startAll() { for (const id of Object.keys(BOARDS)) makeClient(id).startPolling(); }
 
 // Only the routes the two firmwares actually expose.
@@ -251,6 +302,22 @@ function ipc() {
     return { ok: true };
   });
 
+  // Update check: reads GitHub's public releases list; nothing is downloaded or installed.
+  // (Tests may point it at a local server with HC_TEST_UPDATE_URL; a packaged app ignores that.)
+  ipcMain.handle('app:checkUpdate', () => updates.checkForUpdate(app.getVersion(), fetch, (!app.isPackaged && process.env.HC_TEST_UPDATE_URL) || undefined));
+  ipcMain.handle('app:openRelease', (_e, url) => { shell.openExternal(updates.safeUrl(url)); return true; });
+
+  // Notification settings (turning them off is not protected: it never changes a board).
+  const notifyView = () => ({ ...cfg.notify, supported: !!notifyLog() || Notification.isSupported(), tray: !!tray,
+    canStartWithWindows: process.platform === 'win32' && app.isPackaged });
+  ipcMain.handle('notify:get', () => notifyView());
+  ipcMain.handle('notify:set', (_e, patch) => {
+    for (const k of Object.keys(cfg.notify)) if (patch && typeof patch[k] === 'boolean') cfg.notify[k] = patch[k];
+    saveCfg(); applyStartWithWindows();
+    return notifyView();
+  });
+  ipcMain.handle('notify:test', () => { raise({ cat: 'test', title: 'Hurricane Siren test', body: 'If you can read this, notifications work.' }); return true; });
+
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), encrypted: safeStorage.isEncryptionAvailable() }));
 }
 
@@ -262,6 +329,7 @@ function createWindow() {
     title: 'Hurricane Controls Dashboard',
     icon: path.join(__dirname, 'renderer', 'siren.png'),
     autoHideMenuBar: true,
+    show: !process.argv.includes('--hidden'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -270,23 +338,35 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/(www\.)?weather\.gov/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/(www\.)?weather\.gov/.test(url) || url === updates.PAGE_PREFIX.slice(0, -1)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // Closing the window keeps the app running in the tray so notifications keep coming.
+  let told = false;
+  win.on('close', (e) => {
+    if (isQuitting || !tray) return;
+    e.preventDefault();
+    win.hide();
+    if (!told) { told = true; raise({ cat: 'test', title: 'Hurricane Siren is still running', body: 'It stays in the system tray so you keep getting notifications. Right-click the tray icon to quit.' }); }
+  });
   win.on('closed', () => { win = null; });
 }
 
 if (!app.requestSingleInstanceLock()) { app.quit(); } else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', showWindow);
   app.whenReady().then(() => {
     cfgPath = path.join(app.getPath('userData'), 'config.json');
     loadCfg();
+    if (process.platform === 'win32') app.setAppUserModelId('com.hurricanecontrols.dashboard');   // lets Windows attribute toasts to the app
     ipc();
     startAll();
     createWindow();
+    createTray();
+    setInterval(checkNotifications, 5000);      // time-based rules (3 failed polls, NWS trouble, TEST MODE left on)
   });
   app.on('window-all-closed', () => app.quit());
   let quitting = false;
   app.on('before-quit', (e) => {
+    isQuitting = true;
     if (quitting) return;
     quitting = true;
     e.preventDefault();
