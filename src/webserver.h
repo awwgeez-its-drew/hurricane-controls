@@ -248,6 +248,8 @@ main{flex:1;width:100%;max-width:1200px;margin:0 auto;padding:20px;display:flex;
 .btn:hover{filter:brightness(1.1)}
 .btn .bl{position:relative;font-family:var(--disp);font-size:34px;font-weight:700;letter-spacing:.04em;line-height:1}
 .btn .bc{position:relative;font-size:13px;opacity:.88}
+.btn .wf{position:relative;display:block;flex:none;width:96px;height:29px;pointer-events:none}
+.wf polyline{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round}
 .bwail{background:var(--wail)}.battack{background:var(--attack)}.bfastwail{background:var(--fastwail)}.bmanual{background:var(--manual)}
 .bmanual.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--green)}
 /* Hold-to-confirm fill — a bottom-anchored overlay that grows with the
@@ -364,9 +366,9 @@ main{flex:1;width:100%;max-width:1200px;margin:0 auto;padding:20px;display:flex;
   <section class="panel ctrl" aria-label="Run modes">
     <span class="eyebrow">Run modes</span>
     <div class="grid">
-      <button class="btn bwail holdable" id="bWail"><div class="hfill"></div><span class="bl">WAIL</span><span class="bc">Hold to start</span></button>
-      <button class="btn battack holdable" id="bAttack"><div class="hfill"></div><span class="bl">ATTACK</span><span class="bc">Hold to start</span></button>
-      <button class="btn bfastwail holdable" id="bFastWail"><div class="hfill"></div><span class="bl">FAST WAIL</span><span class="bc">Hold to start</span></button>
+      <button class="btn bwail holdable" id="bWail"><div class="hfill"></div><svg class="wf" data-wf="wail" viewBox="0 0 120 36" aria-hidden="true"></svg><span class="bl">WAIL</span><span class="bc">Hold to start</span></button>
+      <button class="btn battack holdable" id="bAttack"><div class="hfill"></div><svg class="wf" data-wf="attack" viewBox="0 0 120 36" aria-hidden="true"></svg><span class="bl">ATTACK</span><span class="bc">Hold to start</span></button>
+      <button class="btn bfastwail holdable" id="bFastWail"><div class="hfill"></div><svg class="wf" data-wf="fastwail" viewBox="0 0 120 36" aria-hidden="true"></svg><span class="bl">FAST WAIL</span><span class="bc">Hold to start</span></button>
       <button class="btn bmanual" id="bm"
         onmousedown="manualDown(event)" onmouseup="manualUp(event)" onmouseleave="manualUp(event)"
         ontouchstart="manualDown(event)" ontouchend="manualUp(event)" ontouchcancel="manualUp(event)"><span class="bl" id="bmLbl">MANUAL</span><span class="bc">Sounds only while held</span></button>
@@ -408,6 +410,23 @@ main{flex:1;width:100%;max-width:1200px;margin:0 auto;padding:20px;display:flex;
 
 <script>
 let manOn=false, sirenActive=false, webManualHeld=false, manKa=null;
+
+// Waveform icons on the run-mode buttons (same shapes as the Windows dashboard):
+// wail ramps low->high, attack is low-high-low twice, fast wail three times,
+// growl is a square wave. Drawn here (not stored as markup) to keep the page small.
+function drawWaves(){
+  const NS='http://www.w3.org/2000/svg',W=120,LO=31,HI=5,N=96;
+  document.querySelectorAll('svg.wf[data-wf]').forEach(sv=>{
+    const k=sv.dataset.wf,pts=[];
+    if(k==='growl'){const cw=(W-4)/10;for(let i=0;i<10;i++){const x=2+i*cw;pts.push([x,LO],[x,HI],[x+cw/2,HI],[x+cw/2,LO],[x+cw,LO]);}}
+    else{const f={wail:t=>Math.pow(t,2.6),attack:t=>Math.pow(Math.sin(Math.PI*2*t),2),fastwail:t=>Math.pow(Math.sin(Math.PI*3*t),2)}[k];
+      for(let i=0;i<=N;i++){const t=i/N;pts.push([2+t*(W-4),LO-(LO-HI)*f(t)]);}}
+    const p=document.createElementNS(NS,'polyline');
+    p.setAttribute('points',pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' '));
+    sv.appendChild(p);
+  });
+}
+drawWaves();
 
 function connect(){
   const ws=new WebSocket('ws://'+location.hostname+'/ws');
@@ -1336,7 +1355,9 @@ ol{list-style:none;display:flex;flex-direction:column;gap:8px}
 li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--inset);border:1px solid var(--line)}
 .num{width:26px;height:26px;border-radius:50%;background:#0F3B33;color:#6EE7C8;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:700}
 li b{flex:1}
-.gbtn{min-height:56px;border:0;border-radius:12px;background:#0F766E;color:#fff;font-family:var(--disp);font-size:24px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.gbtn{min-height:88px;border:0;border-radius:12px;background:#0F766E;color:#fff;font-family:var(--disp);font-size:24px;font-weight:700;letter-spacing:.08em;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 0}
+.gbtn .wf{display:block;flex:none;width:110px;height:33px;pointer-events:none}
+.wf polyline{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round}
 .gbtn:hover{background:#13887F}
 .stopbar{position:sticky;bottom:0;z-index:20;width:100%;border:0;background:#FECACA;color:#3B0A0A;cursor:pointer;
          display:flex;align-items:center;justify-content:center;gap:14px;min-height:76px}
@@ -1396,7 +1417,7 @@ li b{flex:1}
       <li><span class="num">2</span><b>Rotator</b><span class="mono" id="g2" style="font-size:13px;color:var(--muted)">&mdash;</span></li>
       <li><span class="num">3</span><b>Chopper</b><span class="mono" id="g3" style="font-size:13px;color:var(--muted)">&mdash;</span></li>
     </ol>
-    <button class="gbtn" onclick="claxon();cmd('growl')">START GROWL TEST</button>
+    <button class="gbtn" onclick="claxon();cmd('growl')"><svg class="wf" data-wf="growl" viewBox="0 0 120 36" aria-hidden="true"></svg>START GROWL TEST</button>
   </section>
 </div>
 </main>
@@ -1407,6 +1428,22 @@ li b{flex:1}
 
 <script>
 let held={chopper:false,blower:false,rotator:false}, kaT={};
+// Waveform icons on the run-mode buttons (same shapes as the Windows dashboard):
+// wail ramps low->high, attack is low-high-low twice, fast wail three times,
+// growl is a square wave. Drawn here (not stored as markup) to keep the page small.
+function drawWaves(){
+  const NS='http://www.w3.org/2000/svg',W=120,LO=31,HI=5,N=96;
+  document.querySelectorAll('svg.wf[data-wf]').forEach(sv=>{
+    const k=sv.dataset.wf,pts=[];
+    if(k==='growl'){const cw=(W-4)/10;for(let i=0;i<10;i++){const x=2+i*cw;pts.push([x,LO],[x,HI],[x+cw/2,HI],[x+cw/2,LO],[x+cw,LO]);}}
+    else{const f={wail:t=>Math.pow(t,2.6),attack:t=>Math.pow(Math.sin(Math.PI*2*t),2),fastwail:t=>Math.pow(Math.sin(Math.PI*3*t),2)}[k];
+      for(let i=0;i<=N;i++){const t=i/N;pts.push([2+t*(W-4),LO-(LO-HI)*f(t)]);}}
+    const p=document.createElementNS(NS,'polyline');
+    p.setAttribute('points',pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' '));
+    sv.appendChild(p);
+  });
+}
+drawWaves();
 const warnIcon='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
 // Matches TEST_LOCK_TIMEOUT_MS in buttons.h — only used to scale the bar.
 const TEST_TIMEOUT_SEC=180;
@@ -2356,7 +2393,7 @@ private:
             const WeatherLink::LinkedAlert& a = weatherLink.alert(i);
             JsonObject o = arr.add<JsonObject>();
             o["vtecKey"] = a.vtecKey;
-            o["event"]   = a.event;
+            o["event"]   = a.displayEvent();
             o["color"]   = alertCategoryColor(a.category);
             o["exp"]     = a.expEpoch;
             o["tag"]     = alertCategoryTag(a.category);

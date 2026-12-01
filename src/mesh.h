@@ -412,7 +412,7 @@ private:
         if (s.statusIncludeAlerts) {
             uint8_t n = weatherLink.alertCount();
             if (n == 0) add("ALERTS: NONE");
-            else add("ALERTS: " + String(n) + " (" + weatherLink.alert(0).event + ")");
+            else add("ALERTS: " + String(n) + " (" + weatherLink.alert(0).displayEvent() + ")");
         }
         return msg;
     }

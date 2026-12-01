@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hurricane Controls Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand">
+      <img src="siren.png" width="40" height="40" alt="">
+      <div><b>Hurricane</b><span>Controls dashboard</span></div>
+    </div>
+    <nav id="nav" aria-label="Sections">
+      <button data-page="overview" class="on">Overview</button>
+      <button data-page="siren">Siren Controller <i class="dot" id="navDotSiren"></i></button>
+      <button data-page="ww">Weather Watcher <i class="dot" id="navDotWw"></i></button>
+      <button data-page="system">Connections &amp; System</button>
+    </nav>
+    <div class="side-foot">
+      <span id="appVer"></span>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="top">
+      <div id="topAlerts" class="top-alerts"></div>
+      <div class="top-right">
+        <button id="authChip" class="chip authchip" hidden></button>
+        <span id="topSiren" class="chip"></span>
+        <span id="topWw" class="chip"></span>
+      </div>
+    </header>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="pages"></div>
+    <button class="stopbar" id="gStop" aria-label="STOP the siren: hold briefly to send the stop command">
+      <i class="hfill"></i>
+      <svg width="24" height="24" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="2" width="18" height="18" rx="3" fill="#B91C1C"/></svg>
+      <span class="sl"><b>STOP</b><span>Hold briefly to stop the siren</span></span>
+    </button>
+  </main>
+</div>
+<div id="modal" hidden></div>
+<script src="util.js"></script>
+<script src="forms.js"></script>
+<script src="schemas.js"></script>
+<script src="pages.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

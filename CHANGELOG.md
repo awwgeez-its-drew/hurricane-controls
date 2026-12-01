@@ -5,6 +5,32 @@ as a set. Main-board and Weather Watcher versions are independent
 (different `FW_VERSION` in each board's `config.h`), listed together here
 by the release they shipped in.
 
+## 2.1.0 / Weather Watcher 2.1.0
+
+Tornado Emergency naming, quieter poll-failure notifications, and matching
+run-mode icons. Also the first release alongside the Windows desktop
+dashboard (`dashboard/`, released separately as `dashboard-v1.0.0`; it needs
+no firmware changes and works with earlier versions too).
+
+- **Run-mode icons in the main board's web UI** now match the Windows dashboard:
+  a small waveform above WAIL (ramps low to high), ATTACK (low-high-low twice),
+  FAST WAIL (three times) and START GROWL TEST (square wave). MANUAL has none.
+- **Tornado Emergency naming** (both boards + dashboard): a Tornado Warning
+  carrying the CATASTROPHIC damage tag is now shown as **Tornado Emergency**
+  wherever it is displayed to a person: the Weather Watcher dashboard, the
+  main board's active-alert banner, the Recent Alerts log, ntfy pushes and
+  the Meshtastic `ALERTS` line. Classification and the siren mode it
+  triggers are unchanged.
+- **Quieter poll-failure reporting** (Weather Watcher; affects the main
+  board's Meshtastic health messages): the ntfy "NWS polling failing"
+  notification is sent only after **3 consecutive failed polls**, and a
+  single "NWS polling restored" follows on the first successful poll, but
+  only if the failing notice was sent, so a one- or two-poll blip produces
+  nothing. The Weather Watcher also reports a poll `ERROR` to the main board
+  only after the 3rd failure, so `WEATHER WATCHER ERROR` / `RECOVERED` on
+  Meshtastic and the main board's `WW:` health follow the same rule. The
+  Weather Watcher's own dashboard still shows every failed poll immediately.
+
 ## 2.0.2 / Weather Watcher 2.0.2
 
 Granular notification priorities, a configurable Status Broadcast, and
