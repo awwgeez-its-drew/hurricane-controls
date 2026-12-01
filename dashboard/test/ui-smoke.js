@@ -67,6 +67,21 @@ const shotDir = process.env.SHOTS || '';
     assert.ok(bb.y >= top.y + top.height - 1 && bb.y + bb.height <= card.y, 'banner is between the top bar and the cards');
     assert.strictEqual(await page.locator('#topAlerts .alertchip').count(), 0, 'no chip on overview');
   });
+  await t('a CATASTROPHIC tornado warning reads "Tornado Emergency" (new firmware name and old raw name)', async () => {
+    const orig = ww.S.currentAlerts;
+    const exp = Math.floor(Date.now() / 1000) + 3000;
+    for (const raw of ['Tornado Emergency', 'Tornado Warning']) {          // new firmware / older firmware
+      ww.S.currentAlerts = [{ id: 'e1', event: raw, headline: 'h', areaDesc: 'Parker, TX', exp, color: 'purple', tag: 'CATASTROPHIC', triggered: true, mode: 'ATTACK' }];
+      await waitFn(() => document.querySelector('.page.on .wrow .ev') && document.querySelector('.page.on .wrow .ev').textContent === 'Tornado Emergency', null, { timeout: 5000 });
+      assert.strictEqual(await page.locator('.page.on .warnbanner').getAttribute('data-sev'), 'purple');
+      assert.ok(await page.locator('.page.on .wrow.purple .tag:has-text("CATASTROPHIC")').count(), 'tag kept');
+    }
+    // a plain (non-catastrophic) Tornado Warning keeps its name
+    ww.S.currentAlerts = [{ id: 'e2', event: 'Tornado Warning', headline: 'h', areaDesc: 'x', exp, color: 'red', tag: 'CONFIRMED', triggered: false }];
+    await waitFn(() => document.querySelector('.page.on .wrow .ev') && document.querySelector('.page.on .wrow .ev').textContent === 'Tornado Warning', null, { timeout: 5000 });
+    ww.S.currentAlerts = orig;
+    await waitFn(() => document.querySelectorAll('.page.on .wrow').length === 2, null, { timeout: 5000 });
+  });
   await t('control buttons are large and solid (fully opaque)', async () => {
     const m = await page.evaluate(() => {
       const b = document.querySelector('.page.on .modes.big .hold.wail'); const c = getComputedStyle(b);

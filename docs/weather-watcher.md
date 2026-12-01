@@ -47,6 +47,14 @@ alert still shows on the dashboard for awareness but never triggers.
 | Severe T-storm Base | Orange | Severe Thunderstorm Warning with no damage-threat tag |
 | Other Extreme Emergency | Purple | Any other event type, but only if `severity`=`Extreme` **and** `urgency`=`Immediate` **and** `certainty`=`Observed`, **and** that specific event type has been explicitly opted in (see below) |
 
+**Naming.** NWS issues a Tornado Emergency as a Tornado Warning carrying the
+`CATASTROPHIC` damage tag, so the raw NWS event string is still `Tornado Warning`.
+Wherever an alert is shown to a person, a Tornado Emergency is called a
+**Tornado Emergency**: both boards' web dashboards, the active-alert banner,
+the Recent Alerts log, ntfy pushes, and the main board's Meshtastic `ALERTS`
+line. The classification itself still uses the raw NWS fields. The
+`CATASTROPHIC` pill stays next to it.
+
 **Important caveat on "PDS" and "Tornado Emergency"**: there is no dedicated,
 structured field for "Particularly Dangerous Situation" wording in the NWS
 API — it's free text embedded in the warning's body, not a queryable tag.
@@ -204,8 +212,9 @@ board) lives in this page's navbar, not the public Dashboard's.
   for anything else (e.g. a self-signed local instance). Seven toggles pick
   which alert categories notify (independent of whether that category's
   siren mode is OFF — "notify but don't trigger" and "trigger but don't
-  notify" are both expressible), plus toggles for faults (NWS poll errors,
-  a siren that never confirmed a command), the three non-NWS activation
+  notify" are both expressible), plus toggles for faults (NWS polling
+  failing, once 3 polls in a row have failed, then a single "polling
+  restored" after the first success; and a siren that never confirmed a command), the three non-NWS activation
   sources (physical button/web UI/Meshtastic), the siren stopping/cycle
   completing, lockout/weather-trigger toggles + a locked button pressed,
   and the boot announcement + 12-hour status push — together mirroring
@@ -310,8 +319,17 @@ cadence), once immediately at startup, and again right after every NWS poll.
 | Just booted, WiFi not up yet (first 2 minutes) | `PENDING Connecting to Wi-Fi` |
 | WiFi down | `ERROR WiFi not connected` |
 | WiFi up, no poll has reached the network yet | `PENDING Waiting for first poll` |
-| Last poll failed | `ERROR <the poll error, truncated>` |
+| Last 3 or more polls in a row failed | `ERROR <the poll error, truncated>` |
+| Last poll failed, but fewer than 3 in a row | unchanged (`OK`, or `PENDING Waiting for first poll` if none has ever succeeded) |
 | Otherwise | `OK All systems normal` |
+
+A failed poll is reported as `ERROR` only once it is confirmed, i.e. after
+**3 consecutive failed attempts** (about 30 seconds with the normal retry
+timing). The first successful poll clears it immediately. This is the same
+threshold as the ntfy "NWS polling failing / restored" pushes (below), so the
+main board's Meshtastic `WEATHER WATCHER ERROR` / `RECOVERED` messages and its
+`WW:` health state don't flap on a one- or two-poll blip. The Weather Watcher's
+own dashboard still shows every failed poll immediately.
 
 `detail` is truncated to fit the main board's line buffer. The main board
 surfaces this on its own Settings page (Weather Watcher card) and folds it

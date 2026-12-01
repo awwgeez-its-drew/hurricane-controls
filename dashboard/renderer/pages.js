@@ -10,6 +10,11 @@ const CONN_TEXT = {
   locked: 'locked out', unconfigured: 'not set up',
 };
 
+// NWS issues a Tornado Emergency as a Tornado Warning carrying the CATASTROPHIC damage tag.
+// Current firmware already sends the name "Tornado Emergency"; this also covers older firmware
+// that still sends the raw event, so the dashboard always uses the same wording.
+const alertName = (a) => ((a.tag === 'CATASTROPHIC' && /^tornado warning$/i.test(a.event || '')) ? 'Tornado Emergency' : (a.event || 'Alert'));
+
 function sirenKey(d) {
   const st = d.mode || 'idle', rm = d.runMode || 'idle';
   if (d.testMode && st === 'idle') return 'test';
@@ -107,7 +112,7 @@ function lockIcon() {
 function alertBlock(a, { showSub = true } = {}) {
   const color = a.color || '';
   return el('div', { class: 'alert ' + color },
-    el('b', { text: a.event || 'Alert' }),
+    el('b', { text: alertName(a) }),
     a.tag ? el('span', { class: 'tag', text: a.tag }) : null,
     a.exp ? el('span', { class: 'hint', text: fmtUntil(a.exp) }) : null,
     a.triggered || a.activatedThis ? el('span', { class: 'act', text: 'SIREN ACTIVATED' + ((a.mode || a.actMode) ? ' - ' + (a.mode || a.actMode) : '') + (a.actTime ? ' at ' + a.actTime : '') }) : null,
@@ -294,7 +299,7 @@ function warnBanner() {
           d.stale ? el('span', { text: '· data stale' }) : null),
         el('div', { class: 'wb-body' }, list.map((a) => el('div', { class: 'wrow ' + (a.color || '') },
           el('span', { class: 'kind', text: /watch/i.test(a.event || '') ? 'WATCH' : 'WARNING' }),
-          el('span', { class: 'ev', text: a.event || 'Alert' }),
+          el('span', { class: 'ev', text: alertName(a) }),
           a.tag ? el('span', { class: 'tag', text: a.tag }) : null,
           a.exp ? el('span', { class: 'until', text: fmtUntil(a.exp) }) : null,
           a.triggered ? el('span', { class: 'act', text: 'SIREN ACTIVATED' + (a.mode ? ' - ' + a.mode : '') }) : null,

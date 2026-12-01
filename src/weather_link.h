@@ -177,6 +177,14 @@ public:
         uint8_t  category    = 0;
         uint32_t expEpoch    = 0;
         char     event[41]   = "";
+
+        // Human-facing name. Category 7 is TORNADO_EMERGENCY: a Tornado Warning with
+        // the CATASTROPHIC damage tag, which NWS calls (and people know as) a Tornado
+        // Emergency. Current Weather Watcher firmware already sends that name; this
+        // also covers an older one that still sends the raw "Tornado Warning".
+        const char* displayEvent() const {
+            return (category == 7 && !strcmp(event, "Tornado Warning")) ? "Tornado Emergency" : event;
+        }
     };
     static constexpr uint8_t MAX_LINKED_ALERTS = 8;
 

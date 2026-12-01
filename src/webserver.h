@@ -2356,7 +2356,7 @@ private:
             const WeatherLink::LinkedAlert& a = weatherLink.alert(i);
             JsonObject o = arr.add<JsonObject>();
             o["vtecKey"] = a.vtecKey;
-            o["event"]   = a.event;
+            o["event"]   = a.displayEvent();
             o["color"]   = alertCategoryColor(a.category);
             o["exp"]     = a.expEpoch;
             o["tag"]     = alertCategoryTag(a.category);

@@ -46,7 +46,7 @@
     const box = $('#topAlerts');
     if (!alerts.length || current === 'overview') { box.replaceChildren(); return; }
     const sev = topSeverity(alerts);
-    box.replaceChildren(el('button', { class: 'chip alertchip ' + sev, title: 'Open the Overview', onclick: () => go('overview'), text: '\u26A0 ' + alerts.length + ' active alert' + (alerts.length === 1 ? '' : 's') + ' - ' + alerts.map((a) => a.event).join(', ') }));
+    box.replaceChildren(el('button', { class: 'chip alertchip ' + sev, title: 'Open the Overview', onclick: () => go('overview'), text: '\u26A0 ' + alerts.length + ' active alert' + (alerts.length === 1 ? '' : 's') + ' - ' + alerts.map(alertName).join(', ') }));
   }
 
   function render() {

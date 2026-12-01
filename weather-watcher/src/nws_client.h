@@ -10,6 +10,7 @@
 #include "sync.h"
 #include "settings.h"
 #include "other_extreme_types.h"
+#include "poll_fault.h"
 #include "alertlog.h"
 #include "ntfy.h"
 #include <Preferences.h>
@@ -84,12 +85,21 @@ inline String categoryDescriptor(AlertCategory c, const char* event) {
     }
 }
 
+// Human-facing alert name. NWS issues a "Tornado Emergency" as a Tornado
+// Warning carrying the CATASTROPHIC damage tag, so the raw event string is
+// still "Tornado Warning"; show the name people actually use. Everything that
+// is shown to a person (dashboard, main board, log, push notifications) goes
+// through this; classification keeps using the raw NWS event string.
+inline String displayEvent(AlertCategory c, const char* event) {
+    return c == AlertCategory::TORNADO_EMERGENCY ? String("Tornado Emergency") : String(event);
+}
+
 // One alert currently in the active feed that's severe enough to display.
 // Rebuilt from scratch on every poll — an alert that's no longer in the
 // NWS feed simply stops appearing here on the next cycle.
 struct CurrentAlert {
     String id;            // full api.weather.gov URL — used as the "view on NWS" link
-    String event;         // e.g. "Tornado Warning", "Fire Warning"
+    String event;         // display name, e.g. "Tornado Warning", "Tornado Emergency", "Fire Warning" (see displayEvent())
     String headline;      // NWS-provided headline, falls back to event name
     String areaDesc;
     AlertCategory category = AlertCategory::NONE;
@@ -267,6 +277,10 @@ private:
     // Any success resets back to the start of the schedule.
     uint8_t  consecutiveFailures_ = 0;
     uint32_t retryAfterMs_        = 0;  // 0 = none in effect
+
+    // Notification/report debounce (poll_fault.h): counts EVERY failed attempt,
+    // including ones waiting out a Retry-After, which consecutiveFailures_ skips.
+    PollFaultTracker pollFault_;
 
     uint32_t nextPollDelayMs() const {
         uint32_t intervalMs = settingsMgr.s.pollIntervalSec * 1000UL;
@@ -537,8 +551,6 @@ private:
 
     void setPollResult(bool ok, const String& err) {
         CtrlLock lock;
-        bool wasOk = !everPolled_ || lastPollSuccess_;
-        uint8_t failedAttempts = consecutiveFailures_;
         lastPollEpoch_   = nowEpoch();
         everPolled_      = true;
         lastPollSuccess_ = ok;
@@ -550,12 +562,27 @@ private:
         } else if (!retryAfterMs_ && consecutiveFailures_ < 255) {
             consecutiveFailures_++;
         }
-        // Edge-detected, not every poll — the backoff schedule already
-        // keeps a sustained outage from being chatty on its own.
-        if (settingsMgr.s.ntfyPriFaults > 0) {
+        // Notifications are debounced (poll_fault.h): "failing" only after
+        // PollFaultTracker::NOTIFY_AFTER consecutive failed attempts, and a
+        // single "restored" on the first success after that. A blip of one or
+        // two failures sends nothing. (The dashboard's own status still shows
+        // every failure immediately; only notifications and the report to the
+        // main board wait.)
+        PollFaultTracker::Notice n = pollFault_.onResult(ok);
+        if (n == PollFaultTracker::Notice::FAILING) {
             int8_t pri = settingsMgr.s.ntfyPriFaults;
-            if (wasOk && !ok) ntfy.notify(pri, "NWS poll failing", err, "warning");
-            else if (!wasOk && ok) ntfy.notify(pri, "NWS poll recovered", "Back to normal after " + String(failedAttempts) + " failed attempt(s)", "white_check_mark");
+            if (pri > 0) {
+                ntfy.notify(pri, "NWS polling failing",
+                    String((unsigned)PollFaultTracker::NOTIFY_AFTER) + " polls in a row have failed. Last error: " + err, "warning");
+            } else {
+                pollFault_.failingNoticeNotSent();   // Faults is off: don't send a stray "restored" later
+            }
+        } else if (n == PollFaultTracker::Notice::RESTORED) {
+            int8_t pri = settingsMgr.s.ntfyPriFaults;
+            if (pri > 0) {
+                ntfy.notify(pri, "NWS polling restored",
+                    "Polling is working again after " + String(pollFault_.lastRecoveredAfter()) + " failed attempts.", "white_check_mark");
+            }
         }
     }
 
@@ -731,7 +758,7 @@ private:
                     AlertLogEntry le;
                     le.epoch = nowEpoch();
                     strlcpy(le.vtecKey, key, sizeof(le.vtecKey));
-                    strlcpy(le.event, event, sizeof(le.event));
+                    strlcpy(le.event, displayEvent(category, event).c_str(), sizeof(le.event));
                     le.category = categoryVal;
                     strlcpy(le.sirenMode, "OFF", sizeof(le.sirenMode));
                     strlcpy(le.disposition, "NOTIFY_ONLY", sizeof(le.disposition));
@@ -743,20 +770,20 @@ private:
                         // without an activation — same per-category priority
                         // as an actual activation would use (see docs/uart-protocol.md).
                         ntfy.notify(pri, "Weather alert (auto-trigger off)",
-                            String(event) + " — " + categoryDescriptor(category, event) +
+                            displayEvent(category, event) + " — " + categoryDescriptor(category, event) +
                             " (siren mode OFF, awareness only)", "rotating_light");
                     }
                 } else {
                     te->pending         = true;
                     te->pendingCategory = categoryVal;
-                    enqueueTrigger(mode, key, categoryDescriptor(category, event), event, categoryVal, escalated);
+                    enqueueTrigger(mode, key, categoryDescriptor(category, event), displayEvent(category, event).c_str(), categoryVal, escalated);
                 }
             }
 
             if (freshCount < MAX_CURRENT) {
                 CurrentAlert& ca = fresh[freshCount++];
                 ca.id       = id;
-                ca.event    = event;
+                ca.event    = displayEvent(category, event);   // e.g. "Tornado Emergency"
                 ca.headline = capped(props["headline"].is<const char*>() ? (const char*)props["headline"] : event);
                 ca.areaDesc = capped(props["areaDesc"].is<const char*>() ? (const char*)props["areaDesc"] : "");
                 ca.category = category;
@@ -1013,7 +1040,11 @@ private:
         if (!wifiOk && !polledOnline_ && millis() < STARTUP_GRACE_MS) { state = "PENDING"; detail = "Connecting to Wi-Fi"; }
         else if (!wifiOk)            { state = "ERROR";   detail = "WiFi not connected"; }
         else if (!polledOnline_)     { state = "PENDING"; detail = "Waiting for first poll"; }
-        else if (!lastPollSuccess_)  { state = "ERROR";   detail = lastPollError_; }
+        // A failed poll is reported as ERROR only once it's confirmed (3 in a
+        // row, poll_fault.h), so the main board's Meshtastic "WEATHER WATCHER
+        // ERROR / RECOVERED" messages follow the same rule as the ntfy pushes.
+        else if (!lastPollSuccess_ && pollFault_.confirmedBad()) { state = "ERROR"; detail = lastPollError_; }
+        else if (!lastPollSuccess_ && lastSuccessMs_ == 0)        { state = "PENDING"; detail = "Waiting for first poll"; }
         else if (stale())            { state = "ERROR";   detail = "NWS data stale (" + String(dataAgeSec() / 60) + " min old)"; }
         else                         { state = "OK";      detail = "All systems normal"; }
         if (detail.length() > 48) detail = detail.substring(0, 48);

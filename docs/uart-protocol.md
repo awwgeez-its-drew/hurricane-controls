@@ -37,7 +37,8 @@ from main-board firmware older than 1.10.0.
 
 The Weather Watcher's own WiFi/NWS-API health, pushed unprompted
 whenever it changes meaningfully. `PENDING` = alive but hasn't finished
-its first NWS poll yet. Folded into the Settings page's Weather Watcher
+its first NWS poll yet. A failed poll is reported as `ERROR` only after 3
+consecutive failures. Folded into the Settings page's Weather Watcher
 card and the Meshtastic `STATUS`/`PING` replies' `WW:` field.
 
 ### `WX TIME <epoch>` (WW → main, fire-and-forget)
@@ -163,8 +164,8 @@ real activations/warnings stand out:
 | Tier | Priority | Tag | Covers |
 |---|---|---|---|
 | Activation / real warning | 5 | 🚨 `rotating_light` | `SX ACTIVATED`, a trigger-queue `TRIGGERED`/`RETRIED_TRIGGERED`, `NOTIFY_ONLY` (a real warning crossed threshold with that category's siren mode OFF), `NO_RESPONSE`/`GAVE_UP_*` (siren failed to respond) |
-| Fault / security-relevant | 4 | ⚠️ `warning` | NWS poll failing, `SX LOCKEDPRESS` |
-| Routine / informational | 3 | none, or ✅ `white_check_mark` for a recovery | `SX STOPPED`/`STOP`, `SX LOCKOUT`, `SX WEATHERTRIG`, `SX STARTUP`/`STATUS`, NWS poll recovered |
+| Fault / security-relevant | 4 | ⚠️ `warning` | NWS polling failing (after 3 consecutive failed polls), `SX LOCKEDPRESS` |
+| Routine / informational | 3 | none, or ✅ `white_check_mark` for a recovery | `SX STOPPED`/`STOP`, `SX LOCKOUT`, `SX WEATHERTRIG`, `SX STARTUP`/`STATUS`, NWS polling restored (first successful poll after a "failing" notice; never sent without one) |
 
 Settings toggles: `ntfyNotifySrcLocal`/`Web`/`Mesh` gate `SX ACTIVATED`
 by source (an `NWS_ALERT`-sourced activation is never sent this way —

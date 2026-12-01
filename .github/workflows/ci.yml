@@ -46,3 +46,15 @@ jobs:
         # watch it in the step output for the 90%-of-budget check in
         # docs/bench-test.md, no separate size target needed.
         run: pio run -e esp32dev
+
+  # Pure-logic unit tests that need no ESP32 toolchain: they compile with the
+  # runner's g++ and check the rules the firmware relies on.
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Poll-failure debounce (3 failures -> notify, 1 success -> restored)
+        working-directory: weather-watcher
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_poll_fault.cpp -o /tmp/test_poll_fault
+          /tmp/test_poll_fault
