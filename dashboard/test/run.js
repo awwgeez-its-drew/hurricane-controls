@@ -55,7 +55,7 @@ async function t(name, fn) {
     siren.auth.clear();                                              // e.g. password changed elsewhere
     const r = await c.request('GET', '/settings-data');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.fwVersion, '2.0.2');
+    assert.strictEqual(r.json.fwVersion, '2.1.0');
     c.stopPolling(); await c.logout();
   });
 

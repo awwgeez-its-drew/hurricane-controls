@@ -73,7 +73,7 @@ function createSiren({ port = 0, password = 'Siren123!', lockMs } = {}) {
       statusIncludeMode: true, statusIncludeLock: true, statusIncludeUptime: true, statusIncludeCpuTemp: true,
       statusIncludeWwHealth: true, statusIncludeWifi: true, statusIncludeTime: true, statusIncludeLastRun: true,
       statusIncludeAlerts: true, wwEverReported: true, wwOk: true, wwPending: false, wwDetail: 'OK', wwLost: false,
-      wwLastHeardSec: 4, resetReason: 'Power on', fwVersion: '2.0.2',
+      wwLastHeardSec: 4, resetReason: 'Power on', fwVersion: '2.1.0',
     },
     wifi: { mode: 'sta', connected: true, ssid: 'HomeNet', ip: '127.0.0.1', hostname: 'hurricane', apSecured: true },
     alerts: [],
@@ -216,7 +216,7 @@ function createWW({ port = 0, password = 'Weather123!', lockMs } = {}) {
       ntfyPriThunderstormBase: 3, ntfyPriOtherExtreme: 5, ntfyPriTornadoWatch: 4, ntfyPriSevereTstormWatch: 3,
       ntfyPriThunderstormConsiderable: 4, ntfyPriTornadoUnconfirmed: 5, ntfyPriThunderstormDestructive: 5,
       ntfyPriTornadoConfirmed: 5, ntfyPriTornadoEmergency: 5, ntfyPriFaults: 4, ntfyPriActivations: 5, ntfyPriStop: 3,
-      ntfyPriLockedPress: 3, ntfyPriBoot: 2, ntfyPriScheduledStatus: 2, resetReason: 'Power on', fwVersion: '2.0.2',
+      ntfyPriLockedPress: 3, ntfyPriBoot: 2, ntfyPriScheduledStatus: 2, resetReason: 'Power on', fwVersion: '2.1.0',
     },
     wifi: { mode: 'sta', connected: true, ssid: 'HomeNet', ip: '127.0.0.1', hostname: 'weather-watcher', apSecured: true },
     currentAlerts: [
@@ -231,7 +231,7 @@ function createWW({ port = 0, password = 'Weather123!', lockMs } = {}) {
   const auth = makeAuth(() => S.password, { lockMs });
   const t0 = Date.now();
   const status = () => ({
-    fwVersion: '2.0.2', wifiConnected: true, wifiDetail: 'Connected: HomeNet (127.0.0.1)', apiGreen: true, apiDetail: 'Status OK',
+    fwVersion: '2.1.0', wifiConnected: true, wifiDetail: 'Connected: HomeNet (127.0.0.1)', apiGreen: true, apiDetail: 'Status OK',
     everTestedLink: true, linkOk: true, linkDetail: 'Controller replied', sirenLegacyProtocol: false, lastSxEvent: 'SX BOOT', lastSxEventAgeSec: 30,
     stale: false, dataAgeSec: 12, currentTime: new Date().toTimeString().slice(0, 8), uptime: Math.floor((Date.now() - t0) / 1000), tempF: 110,
     lastPoll: '2026-01-01 12:00:00', currentAlerts: S.currentAlerts, recentAlerts: S.recent,

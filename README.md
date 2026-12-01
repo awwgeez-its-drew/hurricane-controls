@@ -57,6 +57,8 @@ Nothing in this README limits or modifies that license.
 [`dashboard/`](dashboard/README.md) is a Windows app that controls the siren
 controller **and** the Weather Watcher from one window: live status, run modes,
 component test, logs, every setting, OTA updates. No firmware changes needed.
+Download the installer or portable `.exe` from the [Releases page](https://github.com/awwgeez-its-drew/hurricane-controls/releases)
+(tags named `dashboard-v*`).
 
 ## Hardware requirements
 

@@ -5,7 +5,12 @@ as a set. Main-board and Weather Watcher versions are independent
 (different `FW_VERSION` in each board's `config.h`), listed together here
 by the release they shipped in.
 
-## Unreleased
+## 2.1.0 / Weather Watcher 2.1.0
+
+Tornado Emergency naming, quieter poll-failure notifications, and matching
+run-mode icons. Also the first release alongside the Windows desktop
+dashboard (`dashboard/`, released separately as `dashboard-v1.0.0`; it needs
+no firmware changes and works with earlier versions too).
 
 - **Run-mode icons in the main board's web UI** now match the Windows dashboard:
   a small waveform above WAIL (ramps low to high), ATTACK (low-high-low twice),
