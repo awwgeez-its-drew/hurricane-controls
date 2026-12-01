@@ -2,6 +2,7 @@
 const assert = require('assert');
 const { createSiren, createWW } = require('./mock-boards');
 const { BoardClient } = require('../lib/board-client');
+const upd = require('../lib/update-check');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(30); } return false; };
@@ -246,6 +247,28 @@ async function t(name, fn) {
     m = mk('HELLO:NA:x', 'CANCEL'); r = await winauth.verify(base, m.run); assert.strictEqual(r.reason, 'cancelled');
     m = mk('HELLO:NA:x', new Error('blocked')); r = await winauth.verify(base, m.run); assert.strictEqual(r.ok, false); assert.strictEqual(r.reason, 'unavailable');
     const hs = winauth.buildHelloScript("it's \"quoted\" $x"); assert.ok(hs.includes("'it''s \"quoted\" $x'"));
+  });
+
+  console.log('Update check');
+  await t('picks the newest published dashboard release and ignores everything else', () => {
+    const l = upd.pickLatest([
+      { tag_name: 'v2.1.0', html_url: 'x' }, { tag_name: 'android-v9.0.0' },
+      { tag_name: 'dashboard-v1.2.0', html_url: 'https://github.com/awwgeez-its-drew/hurricane-controls/releases/tag/dashboard-v1.2.0' },
+      { tag_name: 'dashboard-v1.10.0', html_url: 'https://github.com/awwgeez-its-drew/hurricane-controls/releases/tag/dashboard-v1.10.0' },
+      { tag_name: 'dashboard-v9.0.0', draft: true }, { tag_name: 'dashboard-v9.1.0', prerelease: true }, { tag_name: 'dashboard-vbad' }]);
+    assert.strictEqual(l.version, '1.10.0');
+    assert.strictEqual(upd.pickLatest([]), null); assert.strictEqual(upd.pickLatest(null), null);
+  });
+  await t('reports available / up to date / errors, and only links to this repository', async () => {
+    const rel = (tag, url) => async () => ({ ok: true, json: async () => [{ tag_name: tag, html_url: url }] });
+    const good = 'https://github.com/awwgeez-its-drew/hurricane-controls/releases/tag/dashboard-v1.1.0';
+    let r = await upd.checkForUpdate('1.0.0', rel('dashboard-v1.1.0', good));
+    assert.deepStrictEqual([r.ok, r.available, r.latest, r.url], [true, true, '1.1.0', good]);
+    r = await upd.checkForUpdate('1.1.0', rel('dashboard-v1.1.0', good)); assert.strictEqual(r.available, false);
+    r = await upd.checkForUpdate('1.2.0', rel('dashboard-v1.1.0', good)); assert.strictEqual(r.available, false, 'never offers a downgrade');
+    r = await upd.checkForUpdate('1.0.0', rel('dashboard-v1.1.0', 'https://evil.example/x')); assert.ok(r.url.startsWith(upd.PAGE_PREFIX));
+    r = await upd.checkForUpdate('1.0.0', async () => ({ ok: false, status: 403 })); assert.strictEqual(r.ok, false); assert.ok(/limiting/.test(r.error));
+    r = await upd.checkForUpdate('1.0.0', async () => { throw new Error('offline'); }); assert.strictEqual(r.ok, false); assert.ok(/offline/.test(r.error));
   });
 
   siren.close(); ww.close();

@@ -616,9 +616,24 @@ function pageSystem() {
     el('div', { class: 'field desktop-only', style: 'max-width:520px' }, el('label', { for: 'authMethod', text: 'Sign-in method' }), methodSel),
     el('p', { class: 'hint', text: 'Requires sign-in: starting any run mode, TEST MODE, panel lock, settings, passwords, Wi-Fi, firmware, restart, and editing the saved connections above.' }),
     el('div', { class: 'row' }, lockBtn), secMsg);
+  const updMsg = el('span', { class: 'msg', id: 'updMsg' });
+  const updBtn = el('button', { class: 'btn', id: 'updCheck', text: 'Check for updates' });
+  const openBtn = el('button', { class: 'btn primary', text: 'Open download page', hidden: true });
+  updBtn.addEventListener('click', async () => {
+    updBtn.disabled = true; openBtn.hidden = true; updMsg.className = 'msg'; updMsg.textContent = 'Checking GitHub...';
+    try {
+      const u = await hc.checkUpdate();
+      if (!u.ok) { updMsg.className = 'msg er'; updMsg.textContent = u.error; return; }
+      if (u.available) { updMsg.className = 'msg ok'; updMsg.textContent = 'Version ' + u.latest + ' is available (you have ' + u.current + ').'; openBtn.hidden = false; openBtn.onclick = () => hc.openRelease(u.url); }
+      else { updMsg.className = 'msg ok'; updMsg.textContent = 'You are up to date (version ' + u.current + ').'; }
+    } finally { updBtn.disabled = false; }
+  });
+  const updCard = hc.checkUpdate ? el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Updates' })),
+    el('p', { class: 'hint', text: 'Looks for a newer Windows release on GitHub. It only tells you and opens the download page; nothing is installed automatically.' }),
+    el('div', { class: 'row' }, updBtn, openBtn), updMsg) : null;
   const node = el('div', { class: 'page' }, el('div', { class: 'grid g2' },
     mkCard('siren', 'Siren Controller', 'default Siren123! - change it'),
-    mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), secCard, encNote);
+    mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), secCard, updCard, encNote);
   hc.onOta(({ id, sent, total }) => { const c = cards[id]; if (c) { c.otaBar.hidden = false; c.otaBar.value = Math.round(sent * 100 / total); } });
   if (typeof hcMobile !== 'undefined') hcMobile.extendSystemPage(node);   // the Android app adds its phone-alerts card
   let loaded = false;

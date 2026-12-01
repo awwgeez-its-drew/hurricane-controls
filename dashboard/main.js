@@ -5,6 +5,7 @@ const fs = require('fs');
 const { BoardClient, normalizeHost } = require('./lib/board-client');
 const { AuthGate, protectedReason } = require('./lib/auth-gate');
 const winauth = require('./lib/winauth');
+const updates = require('./lib/update-check');
 
 // ── config ──────────────────────────────────────────────────────────────────
 // Passwords are encrypted with the OS keystore (Windows DPAPI) when available.
@@ -251,6 +252,11 @@ function ipc() {
     return { ok: true };
   });
 
+  // Update check: reads GitHub's public releases list; nothing is downloaded or installed.
+  // (Tests may point it at a local server with HC_TEST_UPDATE_URL; a packaged app ignores that.)
+  ipcMain.handle('app:checkUpdate', () => updates.checkForUpdate(app.getVersion(), fetch, (!app.isPackaged && process.env.HC_TEST_UPDATE_URL) || undefined));
+  ipcMain.handle('app:openRelease', (_e, url) => { shell.openExternal(updates.safeUrl(url)); return true; });
+
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), encrypted: safeStorage.isEncryptionAvailable() }));
 }
 
@@ -270,7 +276,7 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/(www\.)?weather\.gov/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/(www\.)?weather\.gov/.test(url) || url === updates.PAGE_PREFIX.slice(0, -1)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('closed', () => { win = null; });
 }
