@@ -25,5 +25,8 @@ contextBridge.exposeInMainWorld('hc', {
   setAuthRequired: (on) => ipcRenderer.invoke('auth:setRequired', on),
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   openRelease: (url) => ipcRenderer.invoke('app:openRelease', url),
+  notifyGet: () => ipcRenderer.invoke('notify:get'),
+  notifySet: (p) => ipcRenderer.invoke('notify:set', p),
+  notifyTest: () => ipcRenderer.invoke('notify:test'),
   info: () => ipcRenderer.invoke('app:info'),
 });

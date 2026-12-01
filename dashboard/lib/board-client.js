@@ -63,7 +63,7 @@ class BoardClient extends EventEmitter {
   }
 
   snapshot() {
-    return { id: this.id, kind: this.kind, host: this.host, ...this.state, data: this.data };
+    return { id: this.id, kind: this.kind, host: this.host, ...this.state, fails: this._failCount, data: this.data };
   }
 
   // ── low-level HTTP ───────────────────────────────────────────────────────

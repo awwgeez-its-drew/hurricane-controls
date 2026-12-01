@@ -631,9 +631,38 @@ function pageSystem() {
   const updCard = hc.checkUpdate ? el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Updates' })),
     el('p', { class: 'hint', text: 'Looks for a newer Windows release on GitHub. It only tells you and opens the download page; nothing is installed automatically.' }),
     el('div', { class: 'row' }, updBtn, openBtn), updMsg) : null;
+  // Windows system notifications (Windows app only)
+  let notifyCard = null, loadNotify = async () => {};
+  if (hc.notifyGet) {
+    const rows = [
+      ['enabled', 'Show system notifications', 'Master switch for everything below.'],
+      ['siren', 'Siren started / stopped', 'Whenever a run mode starts or the siren goes quiet, whoever started it.'],
+      ['alerts', 'New and ended weather alerts', 'A new warning or watch on the Weather Watcher, such as a Tornado Warning or Tornado Emergency, and when it ends.'],
+      ['boards', 'A board goes offline / comes back', 'After 3 failed checks in a row (not for a one-off blip), and once when it returns.'],
+      ['problems', 'Problems', 'NWS data unavailable for a minute or more (and restored), panel controls locked, TEST MODE left on for 10 minutes.'],
+      ['startWithWindows', 'Start with Windows (minimised to the tray)', 'So alerts keep coming after a restart. Takes effect in the installed app.'],
+    ];
+    const boxes = {};
+    const nMsg = el('span', { class: 'msg' });
+    const fields = rows.map(([k, label, sub]) => {
+      const box = el('input', { type: 'checkbox', id: 'nt_' + k }); boxes[k] = box;
+      box.addEventListener('change', async () => {
+        const v = await hc.notifySet({ [k]: box.checked }); apply(v);
+      });
+      return el('div', { class: 'field check', id: 'ntf_' + k }, box, el('div', null, el('label', { for: 'nt_' + k, text: label }), el('div', { class: 'sub', text: sub })));
+    });
+    const apply = (v) => {
+      for (const [k] of rows) { boxes[k].checked = !!v[k]; if (k !== 'enabled') boxes[k].disabled = !v.enabled; }
+      document.getElementById('ntf_startWithWindows').hidden = !v.canStartWithWindows;
+      nMsg.textContent = v.supported ? (v.tray ? 'Closing the window keeps the app running in the system tray (right-click its icon to quit).' : '') : 'Windows notifications are not available here.';
+    };
+    loadNotify = async () => apply(await hc.notifyGet());
+    notifyCard = el('section', { class: 'card stack', id: 'notifyCard' }, el('header', null, el('h2', { text: 'Notifications' })),
+      ...fields, el('div', { class: 'row' }, el('button', { class: 'btn', id: 'notifyTest', text: 'Send a test notification', onclick: () => hc.notifyTest() })), nMsg);
+  }
   const node = el('div', { class: 'page' }, el('div', { class: 'grid g2' },
     mkCard('siren', 'Siren Controller', 'default Siren123! - change it'),
-    mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), secCard, updCard, encNote);
+    mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), secCard, notifyCard, updCard, encNote);
   hc.onOta(({ id, sent, total }) => { const c = cards[id]; if (c) { c.otaBar.hidden = false; c.otaBar.value = Math.round(sent * 100 / total); } });
   if (typeof hcMobile !== 'undefined') hcMobile.extendSystemPage(node);   // the Android app adds its phone-alerts card
   let loaded = false;
@@ -674,7 +703,7 @@ function pageSystem() {
         if (s && s.conn === 'online' && was !== 'online') cards[id].loadInfo();
       }
     },
-    onShow() { loadCfg(); cards.siren.loadInfo(); cards.ww.loadInfo(); },
+    onShow() { loadCfg(); loadNotify(); cards.siren.loadInfo(); cards.ww.loadInfo(); },
   };
 }
 

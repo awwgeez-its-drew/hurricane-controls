@@ -3,6 +3,7 @@ const assert = require('assert');
 const { createSiren, createWW } = require('./mock-boards');
 const { BoardClient } = require('../lib/board-client');
 const upd = require('../lib/update-check');
+const { NotifyEngine } = require('../lib/notify-rules');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(30); } return false; };
@@ -269,6 +270,50 @@ async function t(name, fn) {
     r = await upd.checkForUpdate('1.0.0', rel('dashboard-v1.1.0', 'https://evil.example/x')); assert.ok(r.url.startsWith(upd.PAGE_PREFIX));
     r = await upd.checkForUpdate('1.0.0', async () => ({ ok: false, status: 403 })); assert.strictEqual(r.ok, false); assert.ok(/limiting/.test(r.error));
     r = await upd.checkForUpdate('1.0.0', async () => { throw new Error('offline'); }); assert.strictEqual(r.ok, false); assert.ok(/offline/.test(r.error));
+  });
+
+  console.log('Notification rules');
+  const sn = (o = {}) => ({ conn: 'online', fails: 0, data: { status: { mode: 'idle', btnLocked: false, testMode: false, ...o } } });
+  const wn = (o = {}) => ({ conn: 'online', fails: 0, data: { status: { apiGreen: true, currentAlerts: [], ...o } } });
+  const titles = (ev) => ev.map((e) => e.cat + ':' + e.title);
+  await t('siren: first reading is silent; start and stop are announced', () => {
+    const e = new NotifyEngine();
+    assert.deepStrictEqual(e.update({ siren: sn({ mode: 'wail' }) }, 0), [], 'baseline while already running');
+    assert.deepStrictEqual(titles(e.update({ siren: sn({ mode: 'idle' }) }, 1)), ['siren:Siren stopped']);
+    assert.deepStrictEqual(titles(e.update({ siren: sn({ mode: 'fastwail' }) }, 2)), ['siren:Siren started: Fast Wail']);
+    assert.deepStrictEqual(e.update({ siren: sn({ mode: 'fastwail' }) }, 3), [], 'no repeat');
+  });
+  await t('alerts: new ones announced (Tornado Emergency by name), ended ones too, existing ones silent', () => {
+    const e = new NotifyEngine();
+    const a1 = { id: 'a1', event: 'Tornado Warning', tag: 'CATASTROPHIC', headline: 'Take cover' }, a2 = { id: 'a2', event: 'Severe Thunderstorm Watch', headline: 'Watch' };
+    assert.deepStrictEqual(e.update({ ww: wn({ currentAlerts: [a2] }) }, 0), []);
+    assert.deepStrictEqual(titles(e.update({ ww: wn({ currentAlerts: [a2, a1] }) }, 1)), ['alerts:New alert: Tornado Emergency']);
+    assert.deepStrictEqual(titles(e.update({ ww: wn({ currentAlerts: [a1] }) }, 2)), ['alerts:Alert ended: Severe Thunderstorm Watch']);
+  });
+  await t('boards: offline only after 3 failed polls, once; back online once; re-baselines after', () => {
+    const e = new NotifyEngine();
+    e.update({ siren: sn({ mode: 'wail' }) }, 0);
+    const off = (n) => ({ siren: { conn: 'offline', fails: n, error: 'Timed out', data: {} } });
+    assert.deepStrictEqual(e.update(off(1), 1), []); assert.deepStrictEqual(e.update(off(2), 2), []);
+    assert.deepStrictEqual(titles(e.update(off(3), 3)), ['boards:Siren Controller is offline']);
+    assert.deepStrictEqual(e.update(off(9), 4), [], 'only once');
+    assert.deepStrictEqual(titles(e.update({ siren: sn({ mode: 'idle' }) }, 5)), ['boards:Siren Controller is back online'], 'no stop announcement: it re-baselines');
+  });
+  await t('boards: a rejected password is announced once', () => {
+    const e = new NotifyEngine(); const s = { siren: { conn: 'auth-error', fails: 1, data: {} } };
+    assert.deepStrictEqual(titles(e.update(s, 0)), ['boards:Siren Controller rejected the saved password']); assert.deepStrictEqual(e.update(s, 1), []);
+  });
+  await t('problems: NWS trouble after 60 s and its recovery; TEST MODE left on; panel locked', () => {
+    const e = new NotifyEngine();
+    e.update({ ww: wn(), siren: sn() }, 0);
+    assert.deepStrictEqual(e.update({ ww: wn({ apiGreen: false, apiDetail: 'HTTP 500' }) }, 1000), []);
+    assert.deepStrictEqual(titles(e.update({ ww: wn({ apiGreen: false, apiDetail: 'HTTP 500' }) }, 62000)), ['problems:Weather Watcher cannot get NWS data']);
+    assert.deepStrictEqual(titles(e.update({ ww: wn() }, 63000)), ['problems:Weather Watcher is getting NWS data again']);
+    assert.deepStrictEqual(titles(e.update({ siren: sn({ btnLocked: true }) }, 64000)), ['problems:Siren panel controls locked']);
+    e.update({ siren: sn({ testMode: true }) }, 65000);
+    assert.deepStrictEqual(e.update({ siren: sn({ testMode: true }) }, 65000 + 9 * 60000), []);
+    assert.deepStrictEqual(titles(e.update({ siren: sn({ testMode: true }) }, 65000 + 10 * 60000)), ['problems:TEST MODE is still on']);
+    assert.deepStrictEqual(e.update({ siren: sn({ testMode: true }) }, 65000 + 11 * 60000), [], 'once per episode');
   });
 
   siren.close(); ww.close();
