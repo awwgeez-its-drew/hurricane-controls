@@ -51,9 +51,17 @@ inline void applyTimeZone(const Settings& s) {
 
 // Fallback NTP sync — only meaningful while the WX link hasn't provided a
 // time yet (see updateNtpFallback() below, called from main.cpp's loop()).
+//
+// Must use configTzTime(), not applyTimeZone() + configTime(0, 0, ...): the
+// Arduino-ESP32 core's configTime() ends by setting TZ to a plain UTC offset
+// (here "UTC+0"), silently undoing the timezone applyTimeZone() had just set.
+// After that, every localtime()-based feature ran on UTC — notably the
+// scheduled Status Broadcast, which then fired at the configured HH:MM *in UTC*
+// (e.g. 0800/2000 CST going out at 0200/1400 CST) and kept doing so after the
+// WX link took over as the time source, since nothing re-applied the zone.
+// configTzTime() starts SNTP and then sets TZ to the given POSIX string.
 inline void applyTimeConfig(const Settings& s) {
-    applyTimeZone(s);
-    configTime(0, 0, s.ntpServer);
+    configTzTime(posixTzFor(s.timeZone, s.autoDst), s.ntpServer);
 }
 
 // Drives the fallback NTP sync: starts it once the WX link has had
