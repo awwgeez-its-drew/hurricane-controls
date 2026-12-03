@@ -1,6 +1,6 @@
 {
   "name": "hurricane-dashboard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Desktop dashboard for the Hurricane Controls siren board and Weather Watcher board",
   "main": "main.js",
   "license": "MIT",

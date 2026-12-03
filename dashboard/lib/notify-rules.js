@@ -20,6 +20,8 @@ const MODE_NAMES = { wail: 'Wail', attack: 'Attack', fastwail: 'Fast Wail', manu
 const modeName = (m) => MODE_NAMES[m] || (String(m || '').charAt(0).toUpperCase() + String(m || '').slice(1));
 // NWS issues a Tornado Emergency as a Tornado Warning carrying the CATASTROPHIC damage tag.
 const alertName = (a) => ((a.tag === 'CATASTROPHIC' && /^tornado warning$/i.test(a.event || '')) ? 'Tornado Emergency' : (a.event || 'Alert'));
+// PDS ("Particularly Dangerous Situation") is shown in addition to the usual name.
+const labelOf = (a) => (a.pds ? 'PDS ' : '') + alertName(a);
 const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
 class NotifyEngine {
@@ -93,8 +95,8 @@ class NotifyEngine {
     const list = Array.isArray(st.currentAlerts) ? st.currentAlerts : [];
     const cur = new Map(list.map((a) => [String(a.id || a.event), a]));
     if (b.alerts !== undefined) {
-      for (const [k, a] of cur) if (!b.alerts.has(k)) ev.push({ cat: 'alerts', title: 'New alert: ' + alertName(a), body: clip(a.headline || a.areaDesc, 160) });
-      for (const [k, a] of b.alerts) if (!cur.has(k)) ev.push({ cat: 'alerts', title: 'Alert ended: ' + alertName(a), body: clip(a.areaDesc, 160) });
+      for (const [k, a] of cur) if (!b.alerts.has(k)) ev.push({ cat: 'alerts', title: 'New alert: ' + labelOf(a), body: clip(a.headline || a.areaDesc, 160) });
+      for (const [k, a] of b.alerts) if (!cur.has(k)) ev.push({ cat: 'alerts', title: 'Alert ended: ' + labelOf(a), body: clip(a.areaDesc, 160) });
     }
     b.alerts = cur;
 

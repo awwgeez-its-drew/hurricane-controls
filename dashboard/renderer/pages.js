@@ -114,6 +114,7 @@ function alertBlock(a, { showSub = true } = {}) {
   return el('div', { class: 'alert ' + color },
     el('b', { text: alertName(a) }),
     a.tag ? el('span', { class: 'tag', text: a.tag }) : null,
+    a.pds ? el('span', { class: 'tag pds', title: 'NWS: Particularly Dangerous Situation', text: 'PDS' }) : null,
     a.exp ? el('span', { class: 'hint', text: fmtUntil(a.exp) }) : null,
     a.triggered || a.activatedThis ? el('span', { class: 'act', text: 'SIREN ACTIVATED' + ((a.mode || a.actMode) ? ' - ' + (a.mode || a.actMode) : '') + (a.actTime ? ' at ' + a.actTime : '') }) : null,
     showSub && (a.areaDesc || a.headline) ? el('span', { class: 'sub', text: [a.headline, a.areaDesc].filter(Boolean).join(' - ') }) : null);
@@ -301,6 +302,7 @@ function warnBanner() {
           el('span', { class: 'kind', text: /watch/i.test(a.event || '') ? 'WATCH' : 'WARNING' }),
           el('span', { class: 'ev', text: alertName(a) }),
           a.tag ? el('span', { class: 'tag', text: a.tag }) : null,
+          a.pds ? el('span', { class: 'tag pds', title: 'NWS: Particularly Dangerous Situation', text: 'PDS' }) : null,
           a.exp ? el('span', { class: 'until', text: fmtUntil(a.exp) }) : null,
           a.triggered ? el('span', { class: 'act', text: 'SIREN ACTIVATED' + (a.mode ? ' - ' + a.mode : '') }) : null,
           a.areaDesc ? el('span', { class: 'area', text: a.areaDesc }) : null))));
