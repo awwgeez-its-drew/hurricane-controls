@@ -34,7 +34,10 @@ int main() {
     CHECK(pds::textHasPds("Particularly Dangerous Situation"));
     CHECK(pds::textHasPds("PARTICULARLY DANGEROUS SITUATION"));              // phrase is the whole text
     CHECK(!pds::textHasPds("PARTICULARLY DANGEROUS SITUATIO"));              // truncated
-    CHECK(!pds::textHasPds("PARTICULARLY  DANGEROUS SITUATION"));            // different spacing: not our phrase
+    CHECK(pds::textHasPds("PARTICULARLY  DANGEROUS SITUATION"));             // extra spaces are fine
+    CHECK(pds::textHasPds("This is a PARTICULARLY DANGEROUS\nSITUATION. TAKE COVER NOW!"));   // hard-wrapped line
+    CHECK(pds::textHasPds("This is a PARTICULARLY\n  DANGEROUS\r\n  SITUATION."));
+    CHECK(!pds::textHasPds("PARTICULARLYDANGEROUS SITUATION"));              // no space at all: not the phrase
     CHECK(!pds::textHasPds("PARTICULARLY DANGEROUS"));
     CHECK(!pds::textHasPds(""));
     CHECK(!pds::textHasPds(nullptr));

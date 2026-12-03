@@ -12,15 +12,26 @@ namespace pds {
 
 constexpr const char* PHRASE = "PARTICULARLY DANGEROUS SITUATION";
 
-// True if `text` contains the phrase, in any capitalization. Null / empty is false.
+// True if `text` contains the phrase, in any capitalization. Any run of whitespace (spaces, tabs,
+// line breaks) counts as the single space between words, because NWS hard-wraps its product text
+// (about 65 columns) and the phrase can land across a line break. Null / empty is false.
 inline bool textHasPds(const char* text) {
     if (!text || !*text) return false;
-    const size_t n = 32;                       // strlen(PHRASE)
-    for (const char* p = text; *p; ++p) {
-        size_t i = 0;
-        while (i < n && p[i] && std::toupper((unsigned char)p[i]) == PHRASE[i]) ++i;
-        if (i == n) return true;
-        if (!p[i]) return false;               // ran out of text mid-match: nothing later can match either
+    for (const char* start = text; *start; ++start) {
+        const char* t = start;
+        const char* ph = PHRASE;
+        for (;;) {
+            if (!*ph) return true;                                   // whole phrase matched
+            if (*ph == ' ') {
+                if (!std::isspace((unsigned char)*t)) break;
+                while (std::isspace((unsigned char)*t)) ++t;           // a run of whitespace = one space
+                ++ph;
+            } else {
+                if (!*t || std::toupper((unsigned char)*t) != *ph) break;
+                ++t; ++ph;
+            }
+        }
+        if (!*t) return false;     // ran out of text mid-match: nothing later can match either
     }
     return false;
 }
