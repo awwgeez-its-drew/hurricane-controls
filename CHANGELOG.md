@@ -5,6 +5,35 @@ as a set. Main-board and Weather Watcher versions are independent
 (different `FW_VERSION` in each board's `config.h`), listed together here
 by the release they shipped in.
 
+## 2.1.1 / Weather Watcher 2.1.1
+
+Scheduled status now goes out at the configured local time, and watches and
+warnings that NWS marks "Particularly Dangerous Situation" are labelled **PDS**.
+Flash both boards (the alert link between them gained a flags field; see below).
+
+- **Fixed: scheduled Status Broadcast fired in UTC** (main board). With the time
+  zone set to Central, a 0800 / 2000 schedule went out at 0200 / 1400 local.
+  The main board's NTP fallback reset the time zone to UTC right after applying
+  it (`configTime()` overwrites `TZ`), and it stayed that way after the Weather
+  Watcher took over as the time source. The fallback now sets the time zone
+  and the NTP server together (`configTzTime()`, as the Weather Watcher
+  already did), so every local-time feature (the schedule, the status page
+  clock) follows the configured zone.
+- **PDS label** (both boards + the Windows and Android apps). NWS puts the
+  wording "PARTICULARLY DANGEROUS SITUATION" in watches and warnings that need
+  extra emphasis. Those alerts now show a **PDS** pill next to the alert, in
+  addition to its damage tag (CATASTROPHIC / CONSIDERABLE / DESTRUCTIVE),
+  never instead of it, on both boards' pages and in the apps. ntfy pushes
+  and Meshtastic text say so too, e.g. `TORNADO EMERGENCY - CATASTROPHIC (PDS)`
+  or `PDS Tornado Watch`. It is a label only: which alerts trigger the siren,
+  and with which mode or notification priority, is unchanged. The Weather
+  Watcher reads the alert text for the wording, only when it has plenty of free
+  memory; on a low-memory poll each alert keeps the label it already had.
+- **Alert link change:** `WX ALERT` lines from the Weather Watcher carry a
+  flags field (`F0` / `F1`) before the event name (bit 0 = PDS). The 2.1.1
+  main board still accepts the older format, but an older main board shows
+  the flags text in front of the event name, so flash both boards together.
+
 ## 2.1.0 / Weather Watcher 2.1.0
 
 Tornado Emergency naming, quieter poll-failure notifications, and matching

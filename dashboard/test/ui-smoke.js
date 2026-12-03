@@ -82,6 +82,26 @@ const shotDir = process.env.SHOTS || '';
     ww.S.currentAlerts = orig;
     await waitFn(() => document.querySelectorAll('.page.on .wrow').length === 2, null, { timeout: 5000 });
   });
+  await t('PDS shows as its own pill in addition to the damage tag, on watches and warnings alike', async () => {
+    const orig = ww.S.currentAlerts;
+    const exp = Math.floor(Date.now() / 1000) + 3000;
+    ww.S.currentAlerts = [
+      { id: 'p1', event: 'Tornado Warning', headline: 'h', areaDesc: 'Parker, TX', exp, color: 'red', tag: 'CONFIRMED', pds: true, triggered: false },
+      { id: 'p2', event: 'Tornado Watch', headline: 'h', areaDesc: 'Parker, TX', exp, color: 'red', tag: '', pds: true, triggered: false },
+      { id: 'p3', event: 'Severe Thunderstorm Watch', headline: 'h', areaDesc: 'Parker, TX', exp, color: 'yellow', tag: '', triggered: false },
+    ];
+    await waitFn(() => document.querySelectorAll('.page.on .wrow').length === 3, null, { timeout: 5000 });
+    const rows = page.locator('.page.on .warnbanner .wrow');
+    assert.strictEqual(await rows.nth(0).locator('.tag').count(), 2, 'warning keeps its damage tag and gains PDS');
+    assert.strictEqual(await rows.nth(0).locator('.tag:has-text("CONFIRMED")').count(), 1);
+    assert.strictEqual(await rows.nth(0).locator('.tag.pds:has-text("PDS")').count(), 1);
+    const watch = page.locator('.page.on .warnbanner .wrow:has-text("Tornado Watch")');
+    assert.strictEqual(await watch.locator('.tag.pds').count(), 1, 'a PDS watch is labelled too');
+    assert.strictEqual(await page.locator('.page.on .warnbanner .wrow:has-text("Severe Thunderstorm Watch") .tag.pds').count(), 0, 'no PDS pill without the flag');
+    ww.S.currentAlerts = orig;
+    await waitFn(() => document.querySelectorAll('.page.on .wrow').length === 2, null, { timeout: 5000 });
+    assert.strictEqual(await page.locator('.page.on .warnbanner .tag.pds').count(), 0, 'older boards (no pds field) show no pill');
+  });
   await t('control buttons are large and solid (fully opaque)', async () => {
     const m = await page.evaluate(() => {
       const b = document.querySelector('.page.on .modes.big .hold.wail'); const c = getComputedStyle(b);

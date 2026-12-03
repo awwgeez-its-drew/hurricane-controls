@@ -290,6 +290,16 @@ async function t(name, fn) {
     assert.deepStrictEqual(titles(e.update({ ww: wn({ currentAlerts: [a2, a1] }) }, 1)), ['alerts:New alert: Tornado Emergency']);
     assert.deepStrictEqual(titles(e.update({ ww: wn({ currentAlerts: [a1] }) }, 2)), ['alerts:Alert ended: Severe Thunderstorm Watch']);
   });
+  await t('alerts: a PDS alert is announced with PDS in front of its name (the damage-tag name is unchanged)', () => {
+    const e = new NotifyEngine();
+    e.update({ ww: wn({ currentAlerts: [] }) }, 0);
+    const pdsWatch = { id: 'w1', event: 'Tornado Watch', pds: true, headline: 'Watch 222' };
+    const pdsEmergency = { id: 'w2', event: 'Tornado Warning', tag: 'CATASTROPHIC', pds: true, headline: 'x' };
+    assert.deepStrictEqual(titles(e.update({ ww: wn({ currentAlerts: [pdsWatch, pdsEmergency] }) }, 1)),
+      ['alerts:New alert: PDS Tornado Watch', 'alerts:New alert: PDS Tornado Emergency']);
+    assert.deepStrictEqual(titles(e.update({ ww: wn({ currentAlerts: [] }) }, 2)),
+      ['alerts:Alert ended: PDS Tornado Watch', 'alerts:Alert ended: PDS Tornado Emergency']);
+  });
   await t('boards: offline only after 3 failed polls, once; back online once; re-baselines after', () => {
     const e = new NotifyEngine();
     e.update({ siren: sn({ mode: 'wail' }) }, 0);

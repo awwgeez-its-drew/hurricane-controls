@@ -158,8 +158,8 @@ public:
                 // Spaces would break the space-tokenized wire format (event
                 // names routinely contain them, e.g. "Tornado Warning") —
                 // substitute underscores; the receiving side undoes it.
-                char evBuf[sizeof(alerts_[0].event)];
-                strlcpy(evBuf, alerts_[0].event, sizeof(evBuf));
+                char evBuf[sizeof(alerts_[0].event) + 8];
+                strlcpy(evBuf, alerts_[0].label().c_str(), sizeof(evBuf));
                 for (char* p = evBuf; *p; p++) if (*p == ' ') *p = '_';
                 Serial1.print(':');
                 Serial1.print(evBuf);
@@ -177,6 +177,11 @@ public:
         uint8_t  category    = 0;
         uint32_t expEpoch    = 0;
         char     event[41]   = "";
+        uint8_t  flags       = 0;       // bit0: NWS "Particularly Dangerous Situation" (label only)
+
+        bool pds() const { return flags & 0x01; }
+        // Event name for text lines: PDS is added in front, in addition to the usual name.
+        String label() const { return pds() ? String("PDS ") + displayEvent() : String(displayEvent()); }
 
         // Human-facing name. Category 7 is TORNADO_EMERGENCY: a Tornado Warning with
         // the CATASTROPHIC damage tag, which NWS calls (and people know as) a Tornado
@@ -416,8 +421,22 @@ private:
             *p = '\0'; p++;
             while (*p == ' ') p++;
             char* event = p; // rest of the line
+            // Newer Weather Watcher firmware puts a flags token "F<n>" (bit0 = PDS, "Particularly
+            // Dangerous Situation") before the event. Older firmware doesn't, so only consume it
+            // when it is really there; otherwise the whole rest of the line is the event.
+            uint8_t flags = 0;
+            if (event[0] == 'F' && event[1] >= '0' && event[1] <= '9') {
+                char* q = event + 1;
+                while (*q >= '0' && *q <= '9') q++;
+                if (*q == ' ') {
+                    flags = (uint8_t)strtoul(event + 1, nullptr, 10);
+                    event = q + 1;
+                    while (*event == ' ') event++;
+                }
+            }
 
             LinkedAlert& a = pendingAlerts_[pendingCount_++];
+            a.flags = flags;
             strlcpy(a.vtecKey, vtec, sizeof(a.vtecKey));
             a.category = (uint8_t)strtoul(catStr, nullptr, 10);
             a.expEpoch = (uint32_t)strtoul(expStr, nullptr, 10);

@@ -196,6 +196,7 @@ main{flex:1;width:100%;max-width:1200px;margin:0 auto;padding:20px;display:flex;
 .warnItem.red .wdot{background:#EF4444}.warnItem.orange .wdot{background:#F97316}.warnItem.purple .wdot{background:#A855F7}.warnItem.yellow .wdot{background:#FACC15}
 .wname{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}
 .wtag{font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 8px;border-radius:999px;border:1px solid var(--red);color:#FECACA}
+.wpds{font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border-radius:999px;background:#fff;color:#7f1d1d;border:1px solid #fff}
 .warnItem.orange .wtag{border-color:#F97316;color:#FED7AA}.warnItem.purple .wtag{border-color:#A855F7;color:#E9D5FF}.warnItem.yellow .wtag{border-color:#FACC15;color:#FEF08A}
 .wthis{font-size:11px;font-weight:700;letter-spacing:.08em;padding:4px 8px;border-radius:6px;background:#14301F;color:#86EFAC}
 .wage{font-size:12px;color:var(--soft)}
@@ -502,7 +503,7 @@ function refreshAlerts(){
       }
       return '<div class="warnItem '+esc(a.color)+(stale?' stale':'')+'">'+
         '<span class="wdot" role="img" aria-label="'+esc(a.color||'')+' alert"></span>'+
-        '<span class="wname">'+esc(a.event)+fmtUntil(a.exp)+(a.tag?'<span class="wtag">'+esc(a.tag)+'</span>':'')+'</span>'+
+        '<span class="wname">'+esc(a.event)+fmtUntil(a.exp)+(a.tag?'<span class="wtag">'+esc(a.tag)+'</span>':'')+(a.pds?'<span class="wpds" title="NWS: Particularly Dangerous Situation">PDS</span>':'')+'</span>'+
         act+'<span class="wage">'+(stale?'stale':'')+'</span></div>';
     }).join('');
     box.classList.add('show');
@@ -2397,6 +2398,7 @@ private:
             o["color"]   = alertCategoryColor(a.category);
             o["exp"]     = a.expEpoch;
             o["tag"]     = alertCategoryTag(a.category);
+            o["pds"]     = a.pds();       // "Particularly Dangerous Situation": shown alongside the tag, never replacing it
             bool activated = (sm.lastTriggerSource == TriggerSource::NWS_ALERT) &&
                               a.vtecKey[0] && !strcmp(weatherLink.lastAlertId(), a.vtecKey);
             o["activatedThis"] = activated;

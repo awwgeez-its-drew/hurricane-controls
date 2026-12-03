@@ -47,7 +47,7 @@ The Weather Watcher's NTP-synced clock — the main board's primary time
 source for its run log; its own NTP is a fallback for when this link is
 down (see `clock.h`'s `updateNtpFallback()`).
 
-### `WX ALERTS <n>` / `WX ALERT <vtecKey> <cat> <expEpoch|0> <event...>` / `WX ALERTS END`
+### `WX ALERTS <n>` / `WX ALERT <vtecKey> <cat> <expEpoch|0> [F<flags>] <event...>` / `WX ALERTS END`
 
 A batch snapshot of the Weather Watcher's current alert list, sent after
 every *successful* poll (even an empty list — see below), feeding the
@@ -63,6 +63,14 @@ reader never sees a partially-received one.
   `weather-watcher/src/nws_client.h`).
 - `expEpoch` — UTC epoch seconds from NWS's own `expires` field, `0` if
   unparseable or the Weather Watcher's clock wasn't synced yet.
+- `F<flags>` — optional (firmware 2.1.1+; the Weather Watcher always sends
+  it): `F` followed by a decimal bit field. Bit 0 = NWS marked the alert
+  "Particularly Dangerous Situation" (PDS). A label only: it never changes
+  `cat`, siren modes or notification priorities. The main board consumes
+  this token only if it matches `F<digits>` followed by a space, so lines
+  from an older Weather Watcher (no flags) still parse. An older *main
+  board* would show it as part of the event text, so flash both boards as a
+  set.
 - `event...` — the rest of the line, NWS's `event` string (e.g.
   "Tornado Warning"), not further escaped — this is always the last
   token on the line.

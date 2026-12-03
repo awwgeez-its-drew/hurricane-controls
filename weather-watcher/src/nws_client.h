@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "other_extreme_types.h"
 #include "poll_fault.h"
+#include "pds.h"
 #include "alertlog.h"
 #include "ntfy.h"
 #include <Preferences.h>
@@ -94,6 +95,10 @@ inline String displayEvent(AlertCategory c, const char* event) {
     return c == AlertCategory::TORNADO_EMERGENCY ? String("Tornado Emergency") : String(event);
 }
 
+// PDS is shown in addition to the damage tag / threat level, never instead of it.
+inline String withPds(const String& text, bool pdsFlag) { return pdsFlag ? text + " (PDS)" : text; }
+inline String pdsPrefix(bool pdsFlag, const String& event) { return pdsFlag ? String("PDS ") + event : event; }
+
 // One alert currently in the active feed that's severe enough to display.
 // Rebuilt from scratch on every poll — an alert that's no longer in the
 // NWS feed simply stops appearing here on the next cycle.
@@ -106,6 +111,7 @@ struct CurrentAlert {
     bool   triggeredSiren = false;
     char   vtecKey[20] = ""; // same id used for dedupe/the trigger queue/the log
     uint32_t expEpoch  = 0;  // 0 if unparseable or this board's clock isn't synced
+    bool   pds = false;      // NWS text says "PARTICULARLY DANGEROUS SITUATION" (label only; see pds.h)
 };
 
 struct RecentTrigger {
@@ -647,8 +653,13 @@ private:
         static const char* const PROPS[] = {"id", "event", "status", "messageType", "severity",
                                             "urgency", "certainty", "headline", "areaDesc", "expires"};
         static const char* const PARAMS[] = {"VTEC", "tornadoDetection", "tornadoDamageThreat",
-                                             "thunderstormDamageThreat"};
+                                             "thunderstormDamageThreat", "NWSheadline"};
         for (const char* k : PROPS)  filter["features"][0]["properties"][k] = true;
+        // The "PARTICULARLY DANGEROUS SITUATION" wording lives in the alert text, which is
+        // large (a watch is ~2.5 KB). Ask for it only while there is plenty of heap; otherwise
+        // each alert keeps the PDS flag it had on the previous poll (see below).
+        const bool haveDescription = pds::canAffordDescription(ESP.getFreeHeap());
+        if (haveDescription) filter["features"][0]["properties"]["description"] = true;
         for (const char* k : PARAMS) filter["features"][0]["properties"]["parameters"][k] = true;
 
         JsonDocument doc;
@@ -705,6 +716,15 @@ private:
             AlertCategory category = classify(event, params, severity, urgency, certainty);
             if (category == AlertCategory::NONE) continue;
 
+            // PDS label: from the NWS text when we fetched it; otherwise carry over what this
+            // alert showed on the previous poll (so a low-heap poll never drops the label).
+            bool isPds = pds::alertIsPds(haveDescription ? (const char*)(props["description"] | "") : nullptr,
+                                         props["headline"] | "", params["NWSheadline"][0] | "");
+            if (!isPds && !haveDescription) {
+                for (uint8_t pi = 0; pi < currentAlertCount_; pi++)
+                    if (currentAlerts_[pi].id == id) { isPds = currentAlerts_[pi].pds; break; }
+            }
+
             char key[20];
             if (!parseVtecKey(params["VTEC"][0] | "", key, sizeof(key))) {
                 // VTEC-less (SPC-issued Watches never carry one) — dedup
@@ -745,7 +765,7 @@ private:
                     int8_t pri = categoryNotifyPriority(category);
                     if (pri > 0) {
                         ntfy.notify(pri, "Weather alert (watch)",
-                            String(event) + " — awareness only, never triggers the siren", "eye");
+                            pdsPrefix(isPds, String(event)) + " — awareness only, never triggers the siren", "eye");
                     }
                 } else if (!strcmp(mode, "OFF")) {
                     // Awareness-only crossing: no siren command, but still a
@@ -770,13 +790,13 @@ private:
                         // without an activation — same per-category priority
                         // as an actual activation would use (see docs/uart-protocol.md).
                         ntfy.notify(pri, "Weather alert (auto-trigger off)",
-                            displayEvent(category, event) + " — " + categoryDescriptor(category, event) +
+                            displayEvent(category, event) + " — " + withPds(categoryDescriptor(category, event), isPds) +
                             " (siren mode OFF, awareness only)", "rotating_light");
                     }
                 } else {
                     te->pending         = true;
                     te->pendingCategory = categoryVal;
-                    enqueueTrigger(mode, key, categoryDescriptor(category, event), displayEvent(category, event).c_str(), categoryVal, escalated);
+                    enqueueTrigger(mode, key, withPds(categoryDescriptor(category, event), isPds), displayEvent(category, event).c_str(), categoryVal, escalated);
                 }
             }
 
@@ -787,6 +807,7 @@ private:
                 ca.headline = capped(props["headline"].is<const char*>() ? (const char*)props["headline"] : event);
                 ca.areaDesc = capped(props["areaDesc"].is<const char*>() ? (const char*)props["areaDesc"] : "");
                 ca.category = category;
+                ca.pds      = isPds;
                 // A Watch's lastActedCategory only ever means "already
                 // notified" (see above) — never a real trigger.
                 ca.triggeredSiren = !categoryIsWatch(category) && (te->lastActedCategory > 0);
@@ -1028,6 +1049,7 @@ private:
             Serial1.print(' ');
             Serial1.print(a.expEpoch);
             Serial1.print(' ');
+            Serial1.print(a.pds ? "F1 " : "F0 ");      // flags token (bit0 = PDS), see docs/uart-protocol.md
             Serial1.println(a.event);
         }
         Serial1.println("WX ALERTS END");
