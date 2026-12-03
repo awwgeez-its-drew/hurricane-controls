@@ -64,5 +64,10 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_poll_fault.cpp -o /tmp/test_poll_fault
           /tmp/test_poll_fault
+      - name: PDS ("Particularly Dangerous Situation") text detection
+        working-directory: weather-watcher
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_pds.cpp -o /tmp/test_pds
+          /tmp/test_pds
       - name: Release tooling (version checks and release-note building)
         run: python3 -m unittest discover -s .github/scripts -v

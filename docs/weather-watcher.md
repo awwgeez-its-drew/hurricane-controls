@@ -55,18 +55,25 @@ the Recent Alerts log, ntfy pushes, and the main board's Meshtastic `ALERTS`
 line. The classification itself still uses the raw NWS fields. The
 `CATASTROPHIC` pill stays next to it.
 
-**Important caveat on "PDS" and "Tornado Emergency"**: there is no dedicated,
-structured field for "Particularly Dangerous Situation" wording in the NWS
-API — it's free text embedded in the warning's body, not a queryable tag.
-`tornadoDamageThreat = CATASTROPHIC` is specifically reserved for Tornado
-Emergency–tier events and is the closest reliable machine-readable proxy;
-"any damage-threat tag present" (not just `CATASTROPHIC`) is what's used for
-the broader "Tornado Confirmed" category, so it reliably captures confirmed,
-PDS-tier, and Tornado Emergency–tier warnings without needing to parse the
-free-text product body.
+**PDS ("Particularly Dangerous Situation") label.** There is no structured NWS
+field for this wording, only free text in the alert body, e.g. a Tornado
+Warning's "This is a PARTICULARLY DANGEROUS SITUATION. TAKE COVER NOW!" or a
+Tornado Watch's "...THIS IS A PARTICULARLY DANGEROUS SITUATION...". The
+Weather Watcher looks for that phrase (any capitalization) in the alert's
+description, headline and NWS headline, for **watches and warnings alike**, and
+shows a separate **PDS** pill in addition to any damage tag (a PDS Tornado
+Warning typically carries `CONSIDERABLE`; a Tornado Emergency carries
+`CATASTROPHIC`; the pill never replaces either). ntfy pushes and Meshtastic text
+add it too (`TORNADO EMERGENCY - CATASTROPHIC (PDS)`, `PDS Tornado Watch`).
+It is a **label only**: categories, siren modes and notification priorities
+are unchanged. The description text is large (about 2.5 KB for a watch), so it
+is only requested while the board has plenty of free memory; on a low-memory
+poll an alert keeps the PDS label it had on the previous poll. (The tag
+mapping above still uses the structured fields: "any damage-threat tag
+present" is what makes a Tornado Warning "Tornado Confirmed".)
 
-A Watch (Tornado Watch, Severe Thunderstorm Watch) never qualifies — watches
-are zone/county-based, not polygon-based, and don't carry these tags.
+A Watch (Tornado Watch, Severe Thunderstorm Watch) never triggers the siren and
+carries no damage tag, but can carry the PDS label.
 
 ### Other Extreme Emergency — per-type opt-in
 

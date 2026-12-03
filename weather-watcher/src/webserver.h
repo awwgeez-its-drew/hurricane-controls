@@ -200,6 +200,7 @@ main{max-width:1200px;margin:0 auto;padding:20px;display:flex;flex-wrap:wrap;gap
 .alert-title{flex:1;min-width:160px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .alert-title b{font-size:18px}
 .alert-dmg{font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.75)}
+.alert-pds{font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border-radius:999px;background:#fff;color:#7f1d1d;border:1px solid #fff}
 .alert-rem{font-size:13px;font-weight:600;opacity:.85}
 .alert-tag{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.35);white-space:nowrap}
 .alert-sub{font-size:14px;line-height:1.5;opacity:.92}
@@ -303,7 +304,7 @@ function renderCurrentAlerts(list){
   // rebuilding its innerHTML on every tick would collapse any expanded
   // polygon map (WP8) and re-trigger its fetch — skip the rebuild unless
   // the list actually changed.
-  const sig=JSON.stringify((list||[]).map(a=>[a.id,a.triggered,a.tag,a.mode]));
+  const sig=JSON.stringify((list||[]).map(a=>[a.id,a.triggered,a.tag,a.pds,a.mode]));
   if(sig===lastCurrentAlertsSig)return;
   lastCurrentAlertsSig=sig;
   const el=document.getElementById('currentAlerts');
@@ -316,7 +317,8 @@ function renderCurrentAlerts(list){
     '<div class="alert-item alert-'+esc(a.color)+'">'+
       '<div class="alert-head"><span class="alert-title"><b>'+esc(a.event)+'</b>'+
         '<span class="alert-rem" id="arem'+i+'" data-exp="'+(a.exp||0)+'">'+fmtRemaining(a.exp)+'</span>'+
-        (a.tag?'<span class="alert-dmg">'+esc(a.tag)+'</span>':'')+'</span>'+
+        (a.tag?'<span class="alert-dmg">'+esc(a.tag)+'</span>':'')+
+        (a.pds?'<span class="alert-pds" title="NWS: Particularly Dangerous Situation">PDS</span>':'')+'</span>'+
         (a.triggered?'<span class="alert-tag">SIREN ACTIVATED'+(a.mode?' &mdash; '+esc(a.mode):'')+'</span>':'')+'</div>'+
       '<div class="alert-sub">'+esc(a.headline)+'</div>'+
       '<div class="alert-actions">'+
@@ -1757,6 +1759,7 @@ private:
             o["exp"]       = a.expEpoch; // 0 = unknown/unparseable; client hides the countdown
             o["color"]     = categoryColor(a.category);
             o["tag"]       = categoryTag(a.category);
+            o["pds"]       = a.pds;     // "Particularly Dangerous Situation": shown alongside the tag, never replacing it
             o["triggered"] = a.triggeredSiren;
             if (a.triggeredSiren) {
                 // The mode actually sent, from the most recent successful
