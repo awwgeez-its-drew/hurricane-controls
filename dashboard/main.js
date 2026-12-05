@@ -7,6 +7,7 @@ const { AuthGate, protectedReason } = require('./lib/auth-gate');
 const winauth = require('./lib/winauth');
 const updates = require('./lib/update-check');
 const { NotifyEngine } = require('./lib/notify-rules');
+const soundCfg = require('./lib/sound-config');
 
 // ── config ──────────────────────────────────────────────────────────────────
 // Passwords are encrypted with the OS keystore (Windows DPAPI) when available.
@@ -23,7 +24,7 @@ const FACTORY_DEFAULTS = {
 };
 let cfgPath;
 let cfg = { siren: { host: '', password: '' }, ww: { host: '', password: '' }, security: { requireAuth: true, method: 'auto' },
-  notify: { enabled: true, siren: true, alerts: true, boards: true, problems: true, startWithWindows: false } };
+  notify: { enabled: true, siren: true, alerts: true, boards: true, problems: true, startWithWindows: false, sound: soundCfg.defaults() } };
 
 function encode(pw) {
   if (!pw) return '';
@@ -46,7 +47,10 @@ function loadCfg() {
     }
     if (raw.security && typeof raw.security.requireAuth === 'boolean') cfg.security.requireAuth = raw.security.requireAuth;
     if (raw.security && raw.security.method === 'password') cfg.security.method = 'password';
-    if (raw.notify) for (const k of Object.keys(cfg.notify)) if (typeof raw.notify[k] === 'boolean') cfg.notify[k] = raw.notify[k];
+    if (raw.notify) {
+      for (const k of Object.keys(cfg.notify)) if (typeof raw.notify[k] === 'boolean') cfg.notify[k] = raw.notify[k];
+      cfg.notify.sound = soundCfg.sanitize(raw.notify.sound);
+    }
   } catch (_) { /* first run */ }
 }
 function saveCfg() {
@@ -118,13 +122,32 @@ function showWindow() {
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
 }
+// Sounds: Windows toasts cannot play a custom file, so for anything but "Windows default" the toast is
+// silent and we play the chosen file ourselves in a small hidden window (see audio/).
+const customDir = () => path.join(app.getPath('userData'), 'sounds');
+// Bundled sounds ship outside the asar (extraResources) so the media player reads plain files.
+const bundledDir = () => (app.isPackaged ? path.join(process.resourcesPath, 'sounds') : path.join(__dirname, 'sounds'));
+function soundPath(r) { return r.custom ? path.join(customDir(), r.file) : path.join(bundledDir(), r.file); }
+function playSound(r) {
+  if (r.kind !== 'file') return;
+  const file = soundPath(r);
+  if (!fs.existsSync(file)) return;
+  const w = new BrowserWindow({ show: false, width: 1, height: 1, skipTaskbar: true, focusable: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } });
+  const kill = setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 20000);   // never leave it behind
+  w.on('closed', () => clearTimeout(kill));
+  w.webContents.on('page-title-updated', (_e, title) => { if (title === 'done' && !w.isDestroyed()) w.destroy(); });
+  w.loadFile(path.join(__dirname, 'audio', 'audio.html'), { query: { src: require('url').pathToFileURL(file).href, vol: String(r.volume) } });
+}
 function raise(ev) {
+  const r = soundCfg.resolve(cfg.notify.sound, ev.cat);
   const log = notifyLog();
-  if (log) { fs.appendFileSync(log, JSON.stringify({ cat: ev.cat, title: ev.title, body: ev.body }) + '\n'); return; }
+  if (log) { fs.appendFileSync(log, JSON.stringify({ cat: ev.cat, title: ev.title, body: ev.body, sound: r.id }) + '\n'); return; }
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: ev.title, body: ev.body, icon: path.join(__dirname, 'renderer', 'siren.png') });
+  const n = new Notification({ title: ev.title, body: ev.body, icon: path.join(__dirname, 'renderer', 'siren.png'), silent: r.kind !== 'system' });
   n.on('click', showWindow);
   n.show();
+  playSound(r);
 }
 function checkNotifications() {
   const events = engine.update(snapshotAll(), Date.now());
@@ -308,13 +331,48 @@ function ipc() {
   ipcMain.handle('app:openRelease', (_e, url) => { shell.openExternal(updates.safeUrl(url)); return true; });
 
   // Notification settings (turning them off is not protected: it never changes a board).
-  const notifyView = () => ({ ...cfg.notify, supported: !!notifyLog() || Notification.isSupported(), tray: !!tray,
+  const notifyView = () => ({ ...cfg.notify, bundled: soundCfg.BUNDLED.map(({ id, label }) => ({ id, label })), supported: !!notifyLog() || Notification.isSupported(), tray: !!tray,
     canStartWithWindows: process.platform === 'win32' && app.isPackaged });
   ipcMain.handle('notify:get', () => notifyView());
   ipcMain.handle('notify:set', (_e, patch) => {
-    for (const k of Object.keys(cfg.notify)) if (patch && typeof patch[k] === 'boolean') cfg.notify[k] = patch[k];
+    for (const k of Object.keys(cfg.notify)) if (k !== 'sound' && patch && typeof patch[k] === 'boolean') cfg.notify[k] = patch[k];
+    if (patch && patch.sound) {
+      // A "custom" choice must name a file we already copied (sound:pick); anything else is dropped by sanitize().
+      const sane = soundCfg.sanitize(patch.sound, cfg.notify.sound);
+      for (const c of soundCfg.CATS) if (sane[c].id === 'custom' && !fs.existsSync(path.join(customDir(), sane[c].file))) sane[c] = cfg.notify.sound[c];
+      cfg.notify.sound = sane;
+    }
     saveCfg(); applyStartWithWindows();
     return notifyView();
+  });
+  // "Use my own file": pick a sound, copy it into the app's data folder, and point the category at the copy.
+  ipcMain.handle('sound:pick', async (_e, cat) => {
+    if (!soundCfg.CATS.includes(cat)) return { ok: false, error: 'Unknown category' };
+    let src = (!app.isPackaged && process.env.HC_TEST_PICK_SOUND) || '';
+    if (!src) {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose a notification sound', properties: ['openFile'],
+        filters: [{ name: 'Sound files', extensions: soundCfg.CUSTOM_EXT.map((e) => e.slice(1)) }] });
+      if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+      src = r.filePaths[0];
+    }
+    const ext = path.extname(src).toLowerCase();
+    if (!soundCfg.CUSTOM_EXT.includes(ext)) return { ok: false, error: 'Choose a .wav, .mp3 or .ogg file' };
+    let st; try { st = fs.statSync(src); } catch (_) { return { ok: false, error: 'Could not read that file' }; }
+    if (!st.isFile() || st.size > soundCfg.MAX_CUSTOM_BYTES) return { ok: false, error: 'The file must be under 5 MB' };
+    const file = 'custom-' + cat + ext;
+    fs.mkdirSync(customDir(), { recursive: true });
+    fs.copyFileSync(src, path.join(customDir(), file));
+    cfg.notify.sound[cat] = { id: 'custom', file, name: path.basename(src).slice(0, 80) };
+    saveCfg();
+    return { ok: true, view: notifyView() };
+  });
+  ipcMain.handle('sound:preview', (_e, cat) => {
+    if (!soundCfg.CATS.includes(cat)) return false;
+    const r = soundCfg.resolve(cfg.notify.sound, cat);
+    const log = notifyLog();
+    if (log) { fs.appendFileSync(log, JSON.stringify({ preview: cat, sound: r.id }) + '\n'); return true; }
+    playSound(r);
+    return true;
   });
   ipcMain.handle('notify:test', () => { raise({ cat: 'test', title: 'Hurricane Siren test', body: 'If you can read this, notifications work.' }); return true; });
 

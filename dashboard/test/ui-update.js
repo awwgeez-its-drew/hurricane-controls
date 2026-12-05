@@ -49,7 +49,7 @@ const until = async (page, fn, ms = 5000) => { const e = Date.now() + ms; while 
     assert.strictEqual((await page.textContent('#updBtn')).trim(), 'Update available: v' + newer);
   });
   await t('System page: Check for updates reports the newer version and offers the download page', async () => {
-    await page.click('#nav button[data-page=system]');
+    await page.click('#navApp');
     await page.click('#updCheck');
     assert.ok(await until(page, () => /is available/.test(document.querySelector('#updMsg').textContent)));
     assert.ok(/available/.test(await page.textContent('#updMsg')) && (await page.textContent('#updMsg')).includes(newer));
@@ -61,7 +61,7 @@ const until = async (page, fn, ms = 5000) => { const e = Date.now() + ms; while 
   await t('no button at startup when up to date; manual check says so', async () => {
     await sleep(800);
     assert.strictEqual(await page.evaluate(() => document.querySelector('#updBtn').hidden), true);
-    await page.click('#nav button[data-page=system]');
+    await page.click('#navApp');
     await page.click('#updCheck');
     assert.ok(await until(page, () => /up to date/.test(document.querySelector('#updMsg').textContent)));
     assert.ok(!(await page.locator('.page.on button:has-text("Open download page")').isVisible()));

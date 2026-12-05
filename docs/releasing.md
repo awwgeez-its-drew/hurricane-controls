@@ -14,6 +14,9 @@ wrong thing. The checks live in `.github/scripts/release_tools.py` and are unit-
    `dashboard-v<version>` and publishes the release with `dashboard/RELEASE_NOTES.md` and a
    `SHA256SUMS.txt`.
 
+The installer's wizard images (`dashboard/build/*.bmp`) and the notification sounds
+(`dashboard/sounds/*.wav`) are committed files; see the dashboard README to regenerate them.
+
 Leaving the version blank just rebuilds the installer as a downloadable workflow artifact.
 Pushing a `dashboard-v<version>` tag by hand does the same as the button.
 

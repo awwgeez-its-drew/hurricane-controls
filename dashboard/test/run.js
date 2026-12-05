@@ -4,6 +4,9 @@ const { createSiren, createWW } = require('./mock-boards');
 const { BoardClient } = require('../lib/board-client');
 const upd = require('../lib/update-check');
 const { NotifyEngine } = require('../lib/notify-rules');
+const sc = require('../lib/sound-config');
+const fsx = require('fs');
+const pathx = require('path');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(30); } return false; };
@@ -324,6 +327,40 @@ async function t(name, fn) {
     assert.deepStrictEqual(e.update({ siren: sn({ testMode: true }) }, 65000 + 9 * 60000), []);
     assert.deepStrictEqual(titles(e.update({ siren: sn({ testMode: true }) }, 65000 + 10 * 60000)), ['problems:TEST MODE is still on']);
     assert.deepStrictEqual(e.update({ siren: sn({ testMode: true }) }, 65000 + 11 * 60000), [], 'once per episode');
+  });
+
+  await t('sounds: defaults, validation of untrusted settings, and what each choice resolves to', () => {
+    const d = sc.defaults();
+    assert.deepStrictEqual([d.siren.id, d.alerts.id, d.boards.id, d.problems.id], ['siren', 'alert', 'link', 'caution']);
+    assert.deepStrictEqual(sc.sanitize(undefined), d, 'no sound settings (older config): defaults');
+    assert.deepStrictEqual(sc.sanitize({ volume: 7, alerts: { id: 'nope' }, boards: 'x' }).alerts, d.alerts, 'unknown id ignored');
+    assert.strictEqual(sc.sanitize({ volume: 7 }).volume, 1); assert.strictEqual(sc.sanitize({ volume: -2 }).volume, 0);
+    assert.strictEqual(sc.sanitize({ volume: 'loud' }).volume, 0.8);
+    for (const bad of ['../x.wav', 'a/b.wav', 'a\\b.wav', 'x.exe', '..', '', null, 5]) assert.strictEqual(sc.sanitize({ siren: { id: 'custom', file: bad } }).siren.id, 'siren', 'rejects custom file ' + bad);
+    assert.deepStrictEqual(sc.sanitize({ siren: { id: 'custom', file: 'custom-siren.mp3', name: 'x.mp3' } }).siren, { id: 'custom', file: 'custom-siren.mp3', name: 'x.mp3' });
+    assert.deepStrictEqual(sc.resolve(d, 'alerts'), { kind: 'file', custom: false, file: 'alert.wav', id: 'alert', volume: 0.8 });
+    assert.strictEqual(sc.resolve(sc.sanitize({ boards: { id: 'off' } }), 'boards').kind, 'silent');
+    assert.strictEqual(sc.resolve(sc.sanitize({ boards: { id: 'system' } }), 'boards').kind, 'system');
+    assert.strictEqual(sc.resolve(sc.sanitize({ alerts: { id: 'chime' } }), 'test').file, 'chime.wav', 'uncategorised notices use the alerts sound');
+  });
+  await t('sounds: every bundled sound has a WAV file that is a valid, un-clipped, short mono clip', () => {
+    for (const b of sc.BUNDLED) {
+      const f = fsx.readFileSync(pathx.join(__dirname, '..', 'sounds', b.file));
+      assert.strictEqual(f.toString('ascii', 0, 4), 'RIFF'); assert.strictEqual(f.toString('ascii', 8, 12), 'WAVE');
+      assert.strictEqual(f.readUInt16LE(22), 1, b.file + ' mono'); assert.strictEqual(f.readUInt16LE(34), 16, b.file + ' 16-bit');
+      const rate = f.readUInt32LE(24), n = (f.length - 44) / 2, secs = n / rate;
+      assert.ok(secs > 0.2 && secs < 3, b.file + ' length ' + secs);
+      let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(f.readInt16LE(44 + i * 2)));
+      assert.ok(peak > 8000 && peak < 32000, b.file + ' peak ' + peak);
+    }
+  });
+  await t('installer art: the branded NSIS images exist at the sizes the installer expects', () => {
+    const dim = (n) => { const f = fsx.readFileSync(pathx.join(__dirname, '..', 'build', n)); assert.strictEqual(f.toString('ascii', 0, 2), 'BM', n); return [f.readInt32LE(18), Math.abs(f.readInt32LE(22)), f.readUInt16LE(28)]; };
+    assert.deepStrictEqual(dim('installerSidebar.bmp'), [164, 314, 24]); assert.deepStrictEqual(dim('uninstallerSidebar.bmp'), [164, 314, 24]);
+    assert.deepStrictEqual(dim('installerHeader.bmp'), [150, 57, 24]);
+    const nsis = require('../package.json').build.nsis;
+    for (const k of ['installerSidebar', 'uninstallerSidebar', 'installerHeader', 'installerIcon', 'uninstallerIcon', 'license']) assert.ok(fsx.existsSync(pathx.join(__dirname, '..', nsis[k])), k + ' file exists');
+    assert.ok(/MIT License/.test(fsx.readFileSync(pathx.join(__dirname, '..', nsis.license), 'utf8')));
   });
 
   siren.close(); ww.close();

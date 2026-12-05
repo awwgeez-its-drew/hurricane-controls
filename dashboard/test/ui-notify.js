@@ -19,6 +19,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const log = path.join(ud, 'notifications.jsonl');
   const b64 = (s) => 'plain:' + Buffer.from(s).toString('base64');
   const cfgFile = path.join(ud, 'config.json');
+  const pickSrc = path.join(ud, 'my-own-sound.wav');          // stands in for the file the user would choose
+  fs.copyFileSync(path.join(__dirname, '..', 'sounds', 'chime.wav'), pickSrc);
   fs.writeFileSync(cfgFile, JSON.stringify({
     siren: { host: siren.host, password: b64('Siren123!') }, ww: { host: ww.host, password: b64('Weather123!') },
     security: { requireAuth: false },
@@ -26,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const app = await electron.launch({
     executablePath: require('electron'),
     args: [path.join(__dirname, '..'), '--no-sandbox', '--user-data-dir=' + ud],
-    env: { ...process.env, HC_TEST_NOTIFY_LOG: log },
+    env: { ...process.env, HC_TEST_NOTIFY_LOG: log, HC_TEST_PICK_SOUND: pickSrc },
   });
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1360, height: 860 });
@@ -57,7 +59,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.strictEqual(e.cat, 'alerts'); assert.ok(/Take cover/.test(e.body));
   });
   await t('Notifications card: per-event switch stops those notifications, the setting is saved, test button works', async () => {
-    await page.click('#nav button[data-page=system]');
+    await page.click('#navApp');
     await page.waitForSelector('#notifyCard');
     assert.ok(await page.locator('#nt_siren').isChecked());
     await page.locator('#ntf_siren label').click();
@@ -76,6 +78,53 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(300);
     ww.close();
     await waitEvent(/Weather Watcher is offline/, 40000);
+  });
+
+  await t('Sounds: defaults per event, choose a bundled sound, use my own file, volume, off; the log records what would play', async () => {
+    const saved = () => JSON.parse(fs.readFileSync(cfgFile, 'utf8')).notify.sound;
+    const until = async (f) => { for (let i = 0; i < 60 && !f(); i++) await sleep(50); };
+    await page.click('#navApp');
+    await page.waitForSelector('#snd_alerts');
+    if (!(await page.locator('#nt_siren').isChecked())) await page.locator('#ntf_siren label').click();   // an earlier test turned it off
+    assert.strictEqual(await page.locator('#snd_siren').inputValue(), 'siren');
+    assert.strictEqual(await page.locator('#snd_alerts').inputValue(), 'alert');
+    assert.strictEqual(await page.locator('#snd_boards').inputValue(), 'link');
+    assert.strictEqual(await page.locator('#snd_problems').inputValue(), 'caution');
+    await page.selectOption('#snd_alerts', 'chime');
+    await until(() => (saved() || {}).alerts && saved().alerts.id === 'chime');
+    assert.strictEqual(saved().alerts.id, 'chime');
+    // my own file: copied into the app's data folder, shown by name, the "Choose file" button appears
+    await page.selectOption('#snd_boards', 'custom');
+    await until(() => (saved() || {}).boards && saved().boards.id === 'custom');
+    assert.strictEqual(saved().boards.id, 'custom');
+    assert.strictEqual(saved().boards.file, 'custom-boards.wav');
+    assert.strictEqual(saved().boards.name, 'my-own-sound.wav');
+    assert.ok(fs.existsSync(path.join(ud, 'sounds', 'custom-boards.wav')), 'copied next to the config');
+    assert.ok(await page.locator('#sndc_boards').isVisible());
+    assert.ok(/my-own-sound/.test(await page.locator('#sndn_boards').textContent()));
+    // volume
+    await page.evaluate(() => { const v = document.getElementById('snd_volume'); v.value = '30'; v.dispatchEvent(new Event('change')); });
+    await until(() => saved().volume === 0.3);
+    assert.strictEqual(saved().volume, 0.3);
+    // preview and the test notification report the chosen sound
+    await page.click('#sndp_alerts');
+    for (let i = 0; i < 40 && !events().some((e) => e.preview === 'alerts'); i++) await sleep(50);
+    assert.strictEqual(events().find((e) => e.preview === 'alerts').sound, 'chime');
+    await page.click('#notifyTest');
+    for (let i = 0; i < 40 && !events().some((e) => e.title === 'Hurricane Siren test' && e.sound === 'chime'); i++) await sleep(50);
+    assert.ok(events().some((e) => e.title === 'Hurricane Siren test' && e.sound === 'chime'), 'test notification uses the alerts sound');
+    // off
+    await page.selectOption('#snd_siren', 'off');
+    await until(() => saved().siren.id === 'off');
+    const n = events().length;
+    await cmd('wail');
+    await until(() => events().slice(n).some((e) => /^Siren started/.test(e.title || '')));
+    assert.strictEqual(events().slice(n).find((e) => /^Siren started/.test(e.title || '')).sound, 'off');
+    await cmd('stop');
+  });
+  await t('a config with no sound settings (older app) loads the defaults', async () => {
+    const d = await page.evaluate(() => hc.notifyGet());
+    assert.ok(d.bundled.length >= 4 && d.sound.volume >= 0 && d.sound.volume <= 1);
   });
 
   await app.close(); siren.close();

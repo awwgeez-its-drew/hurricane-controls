@@ -78,7 +78,7 @@ One sign-in unlocks everything for **5 minutes**; click the lock chip in the top
 lock sooner. **STOP, the keep-alives that keep MANUAL running, and all read-only views
 never need it**, so a prompt can't get between you and stopping the siren. If the prompt
 fails for any reason (cancelled, wrong password, PowerShell blocked) the action is
-refused: it fails closed. Turn the protection off under **Connections & System > Security**
+refused: it fails closed. Turn the protection off under **App Settings > Security**
 (that itself needs a sign-in). The rules live in the app's main process
 (`lib/auth-gate.js`), not the UI, so the UI can't skip them.
 
@@ -139,4 +139,25 @@ lib/board-client.js   HTTP/WebSocket client for one board (sessions, lockout, re
 preload.js       Narrow, whitelisted bridge to the renderer
 renderer/        UI (plain JS, no framework, strict CSP)
 test/            mock boards + protocol tests + Electron UI test
+```
+
+## App Settings, notification sounds and the installer art
+
+The **App Settings** tab (gear icon, bottom of the left column) holds the settings that belong
+to the Windows app itself: **Notifications and Sounds**, **Security** (Windows sign-in) and
+**Updates**. The board settings stay under **Connections & System**.
+
+**Sounds:** each kind of notification (siren, weather alerts, boards, problems) has its own
+choice: one of the bundled sounds, **My own file…** (`.wav`, `.mp3` or `.ogg`, up to 5 MB; the
+app copies it into its own data folder so it keeps working if you move the original),
+**Windows default**, or **Off**. Windows toasts cannot play a custom file, so for anything but
+"Windows default" the toast is silent and the app plays the sound itself. The bundled sounds
+are in `sounds/` and ship next to the app in the installer.
+
+The bundled sounds and the installer images are generated, original artwork, committed to the
+repo; to regenerate them (needs Python with numpy / Pillow):
+
+```bash
+python3 dashboard/build/make-sounds.py
+python3 dashboard/build/make-installer-art.py
 ```
