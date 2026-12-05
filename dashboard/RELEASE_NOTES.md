@@ -1,16 +1,21 @@
-**Hurricane Controls Dashboard v1.2**, an update to the Windows desktop app that controls the siren controller **and** the Weather Watcher from one window. It uses the boards' existing web API, so **no firmware changes are needed**.
+**Hurricane Controls Dashboard v1.3**, an update to the Windows desktop app that controls the siren controller **and** the Weather Watcher from one window. It uses the boards' existing web API, so **no firmware changes are needed**.
 
-### What's new in 1.2
-- **PDS label:** alerts that NWS marks "Particularly Dangerous Situation" (watches and warnings) now show a **PDS** pill next to the alert, in addition to its damage tag (CATASTROPHIC / CONSIDERABLE / DESTRUCTIVE), never instead of it. Notifications for those alerts say so too, e.g. "New alert: PDS Tornado Watch". Needs board firmware **2.1.1** to show the label (older firmware simply shows no pill).
-- Works with the 2.1.1 board fixes (scheduled status at the right local time); no other changes.
+### What's new in 1.3
+- **App Settings tab:** a new gear-icon tab at the bottom of the left column holds everything that belongs to the Windows app rather than a board: **Notifications**, **Sounds**, **Windows sign-in** (Security) and **Updates**. Connections & System now holds only the board settings.
+- **Notification sounds:** choose a sound for each kind of notification (siren started/stopped, weather alerts, board offline/online, problems) from a small set that ships with the app, use **your own** `.wav`, `.mp3` or `.ogg` file (up to 5 MB; the app keeps its own copy), keep the normal Windows sound, or turn a sound off. There is a **Preview** button for each, and a volume slider.
+- **Branded installer:** the setup and uninstall wizards now carry the Hurricane Siren artwork and show the MIT licence page, instead of the generic installer images.
 
-**Upgrading from 1.1:** install over the old version (or run the portable file); your saved connections and notification settings are kept. The app's built-in update check will also offer it.
+**Upgrading from 1.2:** install over the old version (or run the portable file); your saved connections and notification settings are kept. The app's built-in update check will also offer it. New sound settings start with the defaults (Siren, Alert, Link, Caution at 80% volume): turn any of them to "Windows default" to keep the old behaviour.
+
+### Earlier: 1.2
+- **PDS label:** alerts that NWS marks "Particularly Dangerous Situation" now show a **PDS** pill next to the alert, in addition to its damage tag, never instead of it (needs board firmware 2.1.1).
 
 ### What it does
 - **Overview:** live siren state, timers and relays; a colour-coded banner of active warnings and watches; large hold-to-confirm WAIL / ATTACK / FAST WAIL buttons with waveform icons; an always-on full-width **STOP** bar on every page; animated sound waves from the siren while it runs.
 - **Siren Controller:** press-and-hold MANUAL, Growl test, panel-control lock, TEST MODE with per-component buttons, run log + CSV export, and every setting.
 - **Weather Watcher:** alert status and history, the siren response for each alert type, location and polling, ntfy push settings, alert-log CSV export. A catastrophic tornado warning is shown as **Tornado Emergency**.
 - **Both boards:** connection manager, firmware (OTA) upload, restart, password / Wi-Fi / hostname changes.
+- **App Settings:** system notifications (with per-event sounds), Windows sign-in, update check.
 - **Windows sign-in** (Windows Hello PIN / fingerprint / face, or your password) before starting the siren or changing settings; unlocks for 5 minutes. STOP never needs it.
 
 ### Install

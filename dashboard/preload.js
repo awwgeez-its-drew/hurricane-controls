@@ -28,5 +28,7 @@ contextBridge.exposeInMainWorld('hc', {
   notifyGet: () => ipcRenderer.invoke('notify:get'),
   notifySet: (p) => ipcRenderer.invoke('notify:set', p),
   notifyTest: () => ipcRenderer.invoke('notify:test'),
+  soundPick: (cat) => ipcRenderer.invoke('sound:pick', cat),
+  soundPreview: (cat) => ipcRenderer.invoke('sound:preview', cat),
   info: () => ipcRenderer.invoke('app:info'),
 });

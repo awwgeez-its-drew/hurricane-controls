@@ -485,6 +485,155 @@ function pageWW() {
   };
 }
 
+// ── Security card (Windows sign-in / Android device unlock). Shared by Setup (Android) and App Settings (Windows) ──
+function securityCard() {
+  const reqBox = el('input', { type: 'checkbox', id: 'reqAuth' });
+  const secMsg = el('p', { class: 'hint' });
+  const lockBtn = el('button', { class: 'btn', text: 'Sign in / lock now' });
+  const methodSel = el('select', { id: 'authMethod' }, el('option', { value: 'auto', text: 'Windows Hello / PIN if set up, otherwise password (recommended)' }), el('option', { value: 'password', text: 'Windows password only' }));
+  methodSel.addEventListener('change', () => hc.setAuthMethod(methodSel.value));
+  // Status updates arrive every ~0.5 s and re-render this page; while the change is waiting on
+  // the sign-in prompt they must not flip the checkbox back to the old value.
+  let reqBusy = false;
+  reqBox.addEventListener('change', async () => {
+    const want = reqBox.checked;
+    reqBusy = true;
+    try {
+      const r = await hc.setAuthRequired(want);
+      if (!r.ok) { reqBox.checked = !want; toast(r.error, 'er'); } else toast(want ? SIGNIN + ' is now required' : SIGNIN + ' turned off', 'ok');
+    } finally { reqBusy = false; }
+  });
+  lockBtn.addEventListener('click', () => { if (authLocked()) unlockInteractive(); else hc.lock(); });
+  const node = el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Security' })),
+    el('div', { class: 'field check' }, reqBox, el('div', null, el('label', { for: 'reqAuth', text: IS_ANDROID ? 'Require fingerprint, face or screen lock to start the siren or change settings' : 'Require Windows sign-in to start the siren or change settings' }),
+      el('div', { class: 'sub', text: 'One sign-in unlocks the controls for 5 minutes. STOP and viewing status never need it.' }))),
+    el('div', { class: 'field desktop-only', style: 'max-width:520px' }, el('label', { for: 'authMethod', text: 'Sign-in method' }), methodSel),
+    el('p', { class: 'hint', text: 'Requires sign-in: starting any run mode, TEST MODE, panel lock, settings, passwords, Wi-Fi, firmware, restart, and editing the saved connections.' }),
+    el('div', { class: 'row' }, lockBtn), secMsg);
+  return {
+    node,
+    render(st) {
+      if (!reqBusy) reqBox.checked = st.auth.enabled;
+      reqBox.disabled = !st.auth.available;
+      secMsg.textContent = st.auth.available ? (st.auth.required ? (authLocked() ? 'Currently locked.' : 'Currently unlocked.') : 'Protection is off.') : (IS_ANDROID ? 'Set a screen lock (PIN, pattern or fingerprint) in Android settings to use this protection - it is inactive until then.' : 'Windows sign-in is only available on Windows - protection is inactive here.');
+      lockBtn.disabled = !st.auth.required;
+      if (document.activeElement !== methodSel) methodSel.value = st.auth.method || 'auto';
+      methodSel.disabled = !st.auth.available;
+    },
+  };
+}
+const encryptionNote = (c) => (c.encrypted ? (IS_ANDROID ? 'Passwords are stored encrypted in the Android Keystore.' : 'Passwords are stored encrypted for your Windows account.') : 'Note: OS encryption is unavailable here, so saved passwords are stored obfuscated, not encrypted.');
+
+// ── Updates card (Windows app only) ──
+function updatesCard() {
+  const updMsg = el('span', { class: 'msg', id: 'updMsg' });
+  const updBtn = el('button', { class: 'btn', id: 'updCheck', text: 'Check for updates' });
+  const openBtn = el('button', { class: 'btn primary', text: 'Open download page', hidden: true });
+  updBtn.addEventListener('click', async () => {
+    updBtn.disabled = true; openBtn.hidden = true; updMsg.className = 'msg'; updMsg.textContent = 'Checking GitHub...';
+    try {
+      const u = await hc.checkUpdate();
+      if (!u.ok) { updMsg.className = 'msg er'; updMsg.textContent = u.error; return; }
+      if (u.available) { updMsg.className = 'msg ok'; updMsg.textContent = 'Version ' + u.latest + ' is available (you have ' + u.current + ').'; openBtn.hidden = false; openBtn.onclick = () => hc.openRelease(u.url); }
+      else { updMsg.className = 'msg ok'; updMsg.textContent = 'You are up to date (version ' + u.current + ').'; }
+    } finally { updBtn.disabled = false; }
+  });
+  return el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Updates' })),
+    el('p', { class: 'hint', text: 'Looks for a newer Windows release on GitHub. It only tells you and opens the download page; nothing is installed automatically.' }),
+    el('div', { class: 'row' }, updBtn, openBtn), updMsg);
+}
+
+// ── Windows system notifications + sounds (Windows app only) ──
+function notificationsCard() {
+  const rows = [
+    ['enabled', 'Show system notifications', 'Master switch for everything below.'],
+    ['siren', 'Siren started / stopped', 'Whenever a run mode starts or the siren goes quiet, whoever started it.'],
+    ['alerts', 'New and ended weather alerts', 'A new warning or watch on the Weather Watcher, such as a Tornado Warning or Tornado Emergency, and when it ends.'],
+    ['boards', 'A board goes offline / comes back', 'After 3 failed checks in a row (not for a one-off blip), and once when it returns.'],
+    ['problems', 'Problems', 'NWS data unavailable for a minute or more (and restored), panel controls locked, TEST MODE left on for 10 minutes.'],
+    ['startWithWindows', 'Start with Windows (minimised to the tray)', 'So alerts keep coming after a restart. Takes effect in the installed app.'],
+  ];
+  const boxes = {};
+  const nMsg = el('span', { class: 'msg' });
+  const fields = rows.map(([k, label, sub]) => {
+    const box = el('input', { type: 'checkbox', id: 'nt_' + k }); boxes[k] = box;
+    box.addEventListener('change', async () => {
+      const v = await hc.notifySet({ [k]: box.checked }); apply(v);
+    });
+    return el('div', { class: 'field check', id: 'ntf_' + k }, box, el('div', null, el('label', { for: 'nt_' + k, text: label }), el('div', { class: 'sub', text: sub })));
+  });
+
+  // Sounds: one choice per kind of notification, plus a volume.
+  const sndRows = [['siren', 'Siren started / stopped'], ['alerts', 'Weather alerts'], ['boards', 'Board offline / online'], ['problems', 'Problems']];
+  const sel = {}, nameOf = {}, pickBtn = {}, prevBtn = {};
+  let view = null;
+  const sndMsg = el('span', { class: 'msg' });
+  const vol = el('input', { type: 'range', id: 'snd_volume', min: '0', max: '100', step: '5' });
+  vol.addEventListener('change', async () => { apply(await hc.notifySet({ sound: { volume: Number(vol.value) / 100 } })); });
+  const pick = async (cat) => {
+    const r = await hc.soundPick(cat);
+    if (r.ok) { sndMsg.className = 'msg ok'; sndMsg.textContent = ''; apply(r.view); return true; }
+    if (!r.canceled) { sndMsg.className = 'msg er'; sndMsg.textContent = r.error; }
+    return false;
+  };
+  const sndFields = sndRows.map(([cat, label]) => {
+    const s = el('select', { id: 'snd_' + cat }); sel[cat] = s;
+    s.addEventListener('change', async () => {
+      sndMsg.textContent = '';
+      if (s.value === 'custom') {
+        const cur = view && view.sound[cat];
+        if (cur && cur.id === 'custom') return;
+        if (!(await pick(cat))) apply(view);        // cancelled: put the previous choice back
+        return;
+      }
+      apply(await hc.notifySet({ sound: { [cat]: { id: s.value } } }));
+    });
+    nameOf[cat] = el('span', { class: 'sub', id: 'sndn_' + cat });
+    pickBtn[cat] = el('button', { class: 'btn', id: 'sndc_' + cat, text: 'Choose file…', hidden: true, onclick: () => pick(cat) });
+    prevBtn[cat] = el('button', { class: 'btn', id: 'sndp_' + cat, text: 'Preview', onclick: () => hc.soundPreview(cat) });
+    return el('div', { class: 'field sndrow' }, el('label', { for: 'snd_' + cat, text: label }), el('div', { class: 'row' }, s, prevBtn[cat], pickBtn[cat], nameOf[cat]));
+  });
+
+  const apply = (v) => {
+    view = v;
+    for (const [k] of rows) { boxes[k].checked = !!v[k]; if (k !== 'enabled') boxes[k].disabled = !v.enabled; }
+    document.getElementById('ntf_startWithWindows').hidden = !v.canStartWithWindows;
+    nMsg.textContent = v.supported ? (v.tray ? 'Closing the window keeps the app running in the system tray (right-click its icon to quit).' : '') : 'Windows notifications are not available here.';
+    for (const [cat] of sndRows) {
+      const s = sel[cat], cur = v.sound[cat];
+      if (!s.options.length) {
+        for (const [val, text] of [['system', 'Windows default'], ...v.bundled.map((b) => [b.id, b.label]), ['custom', 'My own file…'], ['off', 'Off (silent)']]) s.append(el('option', { value: val, text }));
+      }
+      s.value = cur.id;
+      s.disabled = !v.enabled;
+      prevBtn[cat].disabled = !v.enabled || cur.id === 'off' || cur.id === 'system';
+      pickBtn[cat].hidden = cur.id !== 'custom';
+      nameOf[cat].textContent = cur.id === 'custom' ? cur.name : '';
+    }
+    vol.value = String(Math.round(v.sound.volume * 100)); vol.disabled = !v.enabled;
+  };
+  const node = el('section', { class: 'card stack', id: 'notifyCard' }, el('header', null, el('h2', { text: 'Notifications' })),
+    ...fields, el('div', { class: 'row' }, el('button', { class: 'btn', id: 'notifyTest', text: 'Send a test notification', onclick: () => hc.notifyTest() })), nMsg,
+    el('h3', { text: 'Sounds' }),
+    el('p', { class: 'hint', text: 'Pick a sound for each kind of notification, or choose your own .wav, .mp3 or .ogg file (up to 5 MB; the app keeps its own copy). "Windows default" uses the normal Windows notification sound.' }),
+    ...sndFields,
+    el('div', { class: 'field sndrow' }, el('label', { for: 'snd_volume', text: 'Volume' }), el('div', { class: 'row' }, vol)), sndMsg);
+  return { node, load: async () => apply(await hc.notifyGet()) };
+}
+
+// ── App Settings (Windows app only): everything that belongs to the app, not to a board ──
+function pageApp() {
+  const sec = securityCard();
+  const notif = notificationsCard();
+  const encNote = el('p', { class: 'hint' });
+  const node = el('div', { class: 'page' }, notif.node, sec.node, hc.checkUpdate ? updatesCard() : null, encNote);
+  return {
+    node,
+    render(st) { if (st.auth) sec.render(st); },
+    async onShow() { notif.load(); encNote.textContent = encryptionNote(await hc.cfgGet()); },
+  };
+}
+
 // ── Connections & System ────────────────────────────────────────────────────
 function pageSystem() {
   const cards = {};
@@ -595,76 +744,10 @@ function pageSystem() {
   const lastState = { siren: null, ww: null };
   const lastOnline = (id) => lastState[id] && lastState[id].conn === 'online';
   const encNote = el('p', { class: 'hint' });
-  const reqBox = el('input', { type: 'checkbox', id: 'reqAuth' });
-  const secMsg = el('p', { class: 'hint' });
-  const lockBtn = el('button', { class: 'btn', text: 'Sign in / lock now' });
-  const methodSel = el('select', { id: 'authMethod' }, el('option', { value: 'auto', text: 'Windows Hello / PIN if set up, otherwise password (recommended)' }), el('option', { value: 'password', text: 'Windows password only' }));
-  methodSel.addEventListener('change', () => hc.setAuthMethod(methodSel.value));
-  // Status updates arrive every ~0.5 s and re-render this page; while the change is waiting on
-  // the sign-in prompt they must not flip the checkbox back to the old value.
-  let reqBusy = false;
-  reqBox.addEventListener('change', async () => {
-    const want = reqBox.checked;
-    reqBusy = true;
-    try {
-      const r = await hc.setAuthRequired(want);
-      if (!r.ok) { reqBox.checked = !want; toast(r.error, 'er'); } else toast(want ? SIGNIN + ' is now required' : SIGNIN + ' turned off', 'ok');
-    } finally { reqBusy = false; }
-  });
-  lockBtn.addEventListener('click', () => { if (authLocked()) unlockInteractive(); else hc.lock(); });
-  const secCard = el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Security' })),
-    el('div', { class: 'field check' }, reqBox, el('div', null, el('label', { for: 'reqAuth', text: IS_ANDROID ? 'Require fingerprint, face or screen lock to start the siren or change settings' : 'Require Windows sign-in to start the siren or change settings' }),
-      el('div', { class: 'sub', text: 'One sign-in unlocks the controls for 5 minutes. STOP and viewing status never need it.' }))),
-    el('div', { class: 'field desktop-only', style: 'max-width:520px' }, el('label', { for: 'authMethod', text: 'Sign-in method' }), methodSel),
-    el('p', { class: 'hint', text: 'Requires sign-in: starting any run mode, TEST MODE, panel lock, settings, passwords, Wi-Fi, firmware, restart, and editing the saved connections above.' }),
-    el('div', { class: 'row' }, lockBtn), secMsg);
-  const updMsg = el('span', { class: 'msg', id: 'updMsg' });
-  const updBtn = el('button', { class: 'btn', id: 'updCheck', text: 'Check for updates' });
-  const openBtn = el('button', { class: 'btn primary', text: 'Open download page', hidden: true });
-  updBtn.addEventListener('click', async () => {
-    updBtn.disabled = true; openBtn.hidden = true; updMsg.className = 'msg'; updMsg.textContent = 'Checking GitHub...';
-    try {
-      const u = await hc.checkUpdate();
-      if (!u.ok) { updMsg.className = 'msg er'; updMsg.textContent = u.error; return; }
-      if (u.available) { updMsg.className = 'msg ok'; updMsg.textContent = 'Version ' + u.latest + ' is available (you have ' + u.current + ').'; openBtn.hidden = false; openBtn.onclick = () => hc.openRelease(u.url); }
-      else { updMsg.className = 'msg ok'; updMsg.textContent = 'You are up to date (version ' + u.current + ').'; }
-    } finally { updBtn.disabled = false; }
-  });
-  const updCard = hc.checkUpdate ? el('section', { class: 'card stack' }, el('header', null, el('h2', { text: 'Updates' })),
-    el('p', { class: 'hint', text: 'Looks for a newer Windows release on GitHub. It only tells you and opens the download page; nothing is installed automatically.' }),
-    el('div', { class: 'row' }, updBtn, openBtn), updMsg) : null;
-  // Windows system notifications (Windows app only)
-  let notifyCard = null, loadNotify = async () => {};
-  if (hc.notifyGet) {
-    const rows = [
-      ['enabled', 'Show system notifications', 'Master switch for everything below.'],
-      ['siren', 'Siren started / stopped', 'Whenever a run mode starts or the siren goes quiet, whoever started it.'],
-      ['alerts', 'New and ended weather alerts', 'A new warning or watch on the Weather Watcher, such as a Tornado Warning or Tornado Emergency, and when it ends.'],
-      ['boards', 'A board goes offline / comes back', 'After 3 failed checks in a row (not for a one-off blip), and once when it returns.'],
-      ['problems', 'Problems', 'NWS data unavailable for a minute or more (and restored), panel controls locked, TEST MODE left on for 10 minutes.'],
-      ['startWithWindows', 'Start with Windows (minimised to the tray)', 'So alerts keep coming after a restart. Takes effect in the installed app.'],
-    ];
-    const boxes = {};
-    const nMsg = el('span', { class: 'msg' });
-    const fields = rows.map(([k, label, sub]) => {
-      const box = el('input', { type: 'checkbox', id: 'nt_' + k }); boxes[k] = box;
-      box.addEventListener('change', async () => {
-        const v = await hc.notifySet({ [k]: box.checked }); apply(v);
-      });
-      return el('div', { class: 'field check', id: 'ntf_' + k }, box, el('div', null, el('label', { for: 'nt_' + k, text: label }), el('div', { class: 'sub', text: sub })));
-    });
-    const apply = (v) => {
-      for (const [k] of rows) { boxes[k].checked = !!v[k]; if (k !== 'enabled') boxes[k].disabled = !v.enabled; }
-      document.getElementById('ntf_startWithWindows').hidden = !v.canStartWithWindows;
-      nMsg.textContent = v.supported ? (v.tray ? 'Closing the window keeps the app running in the system tray (right-click its icon to quit).' : '') : 'Windows notifications are not available here.';
-    };
-    loadNotify = async () => apply(await hc.notifyGet());
-    notifyCard = el('section', { class: 'card stack', id: 'notifyCard' }, el('header', null, el('h2', { text: 'Notifications' })),
-      ...fields, el('div', { class: 'row' }, el('button', { class: 'btn', id: 'notifyTest', text: 'Send a test notification', onclick: () => hc.notifyTest() })), nMsg);
-  }
+  const sec = IS_ANDROID ? securityCard() : null;   // the Windows app keeps this under App Settings
   const node = el('div', { class: 'page' }, el('div', { class: 'grid g2' },
     mkCard('siren', 'Siren Controller', 'default Siren123! - change it'),
-    mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), secCard, notifyCard, updCard, encNote);
+    mkCard('ww', 'Weather Watcher', 'default Weather123! - change it')), sec && sec.node, IS_ANDROID ? encNote : null);
   hc.onOta(({ id, sent, total }) => { const c = cards[id]; if (c) { c.otaBar.hidden = false; c.otaBar.value = Math.round(sent * 100 / total); } });
   if (typeof hcMobile !== 'undefined') hcMobile.extendSystemPage(node);   // the Android app adds its phone-alerts card
   let loaded = false;
@@ -684,20 +767,13 @@ function pageSystem() {
       }
       card.setHost(c[id].host);
     }
-    encNote.textContent = c.encrypted ? (IS_ANDROID ? 'Passwords are stored encrypted in the Android Keystore.' : 'Passwords are stored encrypted for your Windows account.') : 'Note: OS encryption is unavailable here, so saved passwords are stored obfuscated, not encrypted.';
+    encNote.textContent = encryptionNote(c);
     loaded = true;
   }
   return {
     node,
     render(st) {
-      if (st.auth) {
-        if (!reqBusy) reqBox.checked = st.auth.enabled;
-        reqBox.disabled = !st.auth.available;
-        secMsg.textContent = st.auth.available ? (st.auth.required ? (authLocked() ? 'Currently locked.' : 'Currently unlocked.') : 'Protection is off.') : (IS_ANDROID ? 'Set a screen lock (PIN, pattern or fingerprint) in Android settings to use this protection - it is inactive until then.' : 'Windows sign-in is only available on Windows - protection is inactive here.');
-        lockBtn.disabled = !st.auth.required;
-        if (document.activeElement !== methodSel) methodSel.value = st.auth.method || 'auto';
-        methodSel.disabled = !st.auth.available;
-      }
+      if (sec && st.auth) sec.render(st);
       for (const id of ['siren', 'ww']) {
         const s = st[id], was = lastState[id] && lastState[id].conn;
         lastState[id] = s;
@@ -705,7 +781,7 @@ function pageSystem() {
         if (s && s.conn === 'online' && was !== 'online') cards[id].loadInfo();
       }
     },
-    onShow() { loadCfg(); loadNotify(); cards.siren.loadInfo(); cards.ww.loadInfo(); },
+    onShow() { loadCfg(); cards.siren.loadInfo(); cards.ww.loadInfo(); },
   };
 }
 

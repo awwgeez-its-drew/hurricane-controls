@@ -156,8 +156,8 @@ const shotDir = process.env.SHOTS || '';
     assert.strictEqual(await page.locator('button:has-text("STOP")').count(), 1);
   });
   await t('STOP bar: full width, pinned to the bottom, enabled on EVERY page even when idle', async () => {
-    for (const pg of ['overview', 'siren', 'ww', 'system']) {
-      await page.click('#nav button[data-page=' + pg + ']');
+    for (const pg of ['overview', 'siren', 'ww', 'system', 'app']) {
+      await page.click('#side button[data-page=' + pg + ']');
       const m = await page.evaluate(() => { const b = document.querySelector('#gStop'), r = b.getBoundingClientRect(), mn = document.querySelector('#main').getBoundingClientRect();
         return { disabled: b.disabled, w: r.width, mainW: mn.width, bottom: r.bottom, winH: window.innerHeight, h: r.height, visible: r.height > 0 }; });
       assert.strictEqual(m.disabled, false, pg + ' disabled');

@@ -97,7 +97,7 @@ const t = async (name, fn) => { try { await fn(); console.log('  ok   ' + name);
   });
   await t('turning protection OFF needs sign-in, then nothing prompts', async () => {
     await c.app.evaluate(() => { global.__hcGate.until = 0; });
-    await c.page.click('#nav button[data-page=system]');
+    await c.page.click('#navApp');
     const n = await c.prompts();
     await c.page.locator('#reqAuth').uncheck();
     await c.until(() => document.querySelector('#authChip').hidden === true);

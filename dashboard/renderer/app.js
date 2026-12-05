@@ -8,7 +8,7 @@
   function go(name) {
     if (current && pages[current] && pages[current].onHide) pages[current].onHide();
     current = name;
-    $$('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.page === name));
+    $$('#side button[data-page]').forEach((b) => b.classList.toggle('on', b.dataset.page === name));
     for (const [k, p] of Object.entries(pages)) p.node.classList.toggle('on', k === name);
     if (pages[name].onShow) pages[name].onShow();
     renderTop();
@@ -19,8 +19,10 @@
   pages.siren = pageSiren();
   pages.ww = pageWW();
   pages.system = pageSystem();
+  // App Settings is the Windows app's own page; the Android app has no such tab.
+  if (hc.notifyGet) pages.app = pageApp(); else $('#navBottom').hidden = true;
   for (const p of Object.values(pages)) pagesRoot.append(p.node);
-  $$('#nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.page)));
+  $$('#side button[data-page]').forEach((b) => b.addEventListener('click', () => go(b.dataset.page)));
 
   // Global STOP (always visible).
   armHold($('#gStop'), 400, doStop);
