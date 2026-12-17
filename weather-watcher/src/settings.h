@@ -6,6 +6,13 @@ struct Settings {
     float    latitude  = 0.0f;
     float    longitude = 0.0f;
     uint32_t pollIntervalSec = 120;    // how often to poll api.weather.gov
+    // Faster polling while a watch / warning is in effect (poll_rate.h).
+    bool     watchPollEnabled   = false;
+    uint32_t watchPollSec       = 60;
+    bool     warningPollEnabled = false;
+    uint32_t warningPollSec     = 30;
+    // Consecutive failed polls before "polling failing" is reported (poll_fault.h).
+    uint32_t pollFailNotifyAfter = 3;
 
     // Per-category trigger modes: "OFF"/"WAIL"/"ATTACK"/"FASTWAIL". OFF means
     // this category is shown on the dashboard for awareness but never sends
@@ -118,6 +125,11 @@ public:
         s.latitude        = p.getFloat("lat", s.latitude);
         s.longitude       = p.getFloat("lon", s.longitude);
         s.pollIntervalSec = p.getUInt("pollSec", s.pollIntervalSec);
+        s.watchPollEnabled    = p.getBool("watchPollOn", s.watchPollEnabled);
+        s.watchPollSec        = p.getUInt("watchPollSec", s.watchPollSec);
+        s.warningPollEnabled  = p.getBool("warnPollOn", s.warningPollEnabled);
+        s.warningPollSec      = p.getUInt("warnPollSec", s.warningPollSec);
+        s.pollFailNotifyAfter = p.getUInt("pollFailN", s.pollFailNotifyAfter);
 
         loadStr(p, "torEmMode",  s.tornadoEmergencyMode,         sizeof(s.tornadoEmergencyMode));
         loadStr(p, "torCfMode",  s.tornadoConfirmedMode,         sizeof(s.tornadoConfirmedMode));
@@ -174,6 +186,11 @@ public:
         p.putFloat("lat", s.latitude);
         p.putFloat("lon", s.longitude);
         p.putUInt("pollSec", s.pollIntervalSec);
+        p.putBool("watchPollOn", s.watchPollEnabled);
+        p.putUInt("watchPollSec", s.watchPollSec);
+        p.putBool("warnPollOn", s.warningPollEnabled);
+        p.putUInt("warnPollSec", s.warningPollSec);
+        p.putUInt("pollFailN", s.pollFailNotifyAfter);
 
         p.putString("torEmMode", s.tornadoEmergencyMode);
         p.putString("torCfMode", s.tornadoConfirmedMode);

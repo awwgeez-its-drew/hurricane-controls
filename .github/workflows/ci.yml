@@ -69,5 +69,14 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_pds.cpp -o /tmp/test_pds
           /tmp/test_pds
+      - name: Accelerated NWS polling rates
+        working-directory: weather-watcher
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_poll_rate.cpp -o /tmp/test_poll_rate
+          /tmp/test_poll_rate
+      - name: Main board heartbeat LED patterns
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_led_pattern.cpp -o /tmp/test_led_pattern
+          /tmp/test_led_pattern
       - name: Release tooling (version checks and release-note building)
         run: python3 -m unittest discover -s .github/scripts -v

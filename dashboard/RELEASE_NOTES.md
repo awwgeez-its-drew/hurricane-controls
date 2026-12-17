@@ -1,11 +1,16 @@
-**Hurricane Controls Dashboard v1.3**, an update to the Windows desktop app that controls the siren controller **and** the Weather Watcher from one window. It uses the boards' existing web API, so **no firmware changes are needed**.
+**Hurricane Controls Dashboard v1.4**, an update to the Windows desktop app that controls the siren controller **and** the Weather Watcher from one window. It uses the boards' existing web API, so **no firmware changes are needed**.
 
-### What's new in 1.3
+### What's new in 1.4
+- **Faster polling during watches and warnings:** optional, off until switched on, on **Weather Watcher → NWS polling**, next to the normal interval. The Weather Watcher status shows the rate in force.
+- **Failed polls before notifying:** now adjustable (1-20, default 3).
+- These need board firmware **2.2.0**, which also adds status-LED patterns for faults, watches and warnings.
+
+### Earlier: 1.3
 - **App Settings tab:** a new gear-icon tab at the bottom of the left column holds everything that belongs to the Windows app rather than a board: **Notifications**, **Sounds**, **Windows sign-in** (Security) and **Updates**. Connections & System now holds only the board settings.
 - **Notification sounds:** choose a sound for each kind of notification (siren started/stopped, weather alerts, board offline/online, problems) from a small set that ships with the app, use **your own** `.wav`, `.mp3` or `.ogg` file (up to 5 MB; the app keeps its own copy), keep the normal Windows sound, or turn a sound off. There is a **Preview** button for each, and a volume slider.
 - **Branded installer:** the setup and uninstall wizards now carry the Hurricane Siren artwork and show the MIT licence page, instead of the generic installer images.
 
-**Upgrading from 1.2:** install over the old version (or run the portable file); your saved connections and notification settings are kept. The app's built-in update check will also offer it. New sound settings start with the defaults (Siren, Alert, Link, Caution at 80% volume): turn any of them to "Windows default" to keep the old behaviour.
+**Upgrading:** install over the old version (or run the portable file); your saved connections and notification settings are kept. The app's built-in update check will also offer it. New sound settings start with the defaults (Siren, Alert, Link, Caution at 80% volume): turn any of them to "Windows default" to keep the old behaviour.
 
 ### Earlier: 1.2
 - **PDS label:** alerts that NWS marks "Particularly Dangerous Situation" now show a **PDS** pill next to the alert, in addition to its damage tag, never instead of it (needs board firmware 2.1.1).

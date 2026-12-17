@@ -208,7 +208,8 @@ function createWW({ port = 0, password = 'Weather123!', lockMs } = {}) {
   const S = {
     password,
     settings: {
-      latitude: 35.1, longitude: -97.4, pollIntervalSec: 60, tornadoUnconfirmedMode: 'WAIL', tornadoConfirmedMode: 'ATTACK',
+      latitude: 35.1, longitude: -97.4, pollIntervalSec: 60, watchPollEnabled: false, watchPollSec: 60,
+      warningPollEnabled: false, warningPollSec: 30, pollFailNotifyAfter: 3, tornadoUnconfirmedMode: 'WAIL', tornadoConfirmedMode: 'ATTACK',
       tornadoEmergencyMode: 'ATTACK', thunderstormBaseMode: 'OFF', thunderstormConsiderableMode: 'OFF',
       thunderstormDestructiveMode: 'WAIL', otherExtremeMode: 'OFF', otherExtremeIncluded: 'FIRE,HAZMAT', userAgentContact: 'me@example.com',
       repeatOnUpgrade: false, ntpServer: 'pool.ntp.org', ntpUpdateHours: 12, timeZone: 'CENTRAL', autoDst: true,
@@ -234,7 +235,7 @@ function createWW({ port = 0, password = 'Weather123!', lockMs } = {}) {
     fwVersion: '2.1.0', wifiConnected: true, wifiDetail: 'Connected: HomeNet (127.0.0.1)', apiGreen: true, apiDetail: 'Status OK',
     everTestedLink: true, linkOk: true, linkDetail: 'Controller replied', sirenLegacyProtocol: false, lastSxEvent: 'SX BOOT', lastSxEventAgeSec: 30,
     stale: false, dataAgeSec: 12, currentTime: new Date().toTimeString().slice(0, 8), uptime: Math.floor((Date.now() - t0) / 1000), tempF: 110,
-    lastPoll: '2026-01-01 12:00:00', currentAlerts: S.currentAlerts, recentAlerts: S.recent,
+    lastPoll: '2026-01-01 12:00:00', pollEverySec: 30, pollTier: 'warning', currentAlerts: S.currentAlerts, recentAlerts: S.recent,
   });
   const server = http.createServer(async (req, res) => {
     const url = req.url.split('?')[0];

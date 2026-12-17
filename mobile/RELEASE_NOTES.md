@@ -1,10 +1,15 @@
-**Hurricane Controls for Android 0.2.0**: control the siren controller **and** the Weather Watcher from your phone, and get the Weather Watcher's ntfy alerts as notifications. It uses the boards' existing web API, so **no firmware changes are needed**. Requires **Android 13 or newer**.
+**Hurricane Controls for Android 0.3.0**: control the siren controller **and** the Weather Watcher from your phone, and get the Weather Watcher's ntfy alerts as notifications. It uses the boards' existing web API, so **no firmware changes are needed**. Requires **Android 13 or newer**.
 
-### What's new in 0.2.0
+### What's new in 0.3.0
+- **Faster polling during watches and warnings:** optional, off until switched on, on **Weather Watcher → NWS polling**, next to the normal interval. The Weather Watcher status shows the rate in force.
+- **Failed polls before notifying:** now adjustable (1-20, default 3).
+- These need board firmware **2.2.0**, which also adds status-LED patterns for faults, watches and warnings.
+
+### Earlier: 0.2.0
 - **PDS label:** alerts that NWS marks "Particularly Dangerous Situation" (watches and warnings) now show a **PDS** pill next to the alert, in addition to its damage tag (CATASTROPHIC / CONSIDERABLE / DESTRUCTIVE), never instead of it. Needs board firmware **2.1.1** to show the label (older firmware simply shows no pill). ntfy alerts from the 2.1.1 Weather Watcher also say PDS in their text.
 - Includes everything from 0.1.1 (siren-horn notification icon, "Hurricane Siren" title, credits line).
 
-**Upgrading from 0.1.x:** install the new APK over the old one; your connections and settings are kept (same signing key). If you installed a test (debug) build instead, uninstall it first.
+**Upgrading:** install the new APK over the old one; your connections and settings are kept (same signing key). If you installed a test (debug) build instead, uninstall it first.
 
 ### What it does
 - **Overview:** live siren state, a colour-coded banner of active warnings and watches, hold-to-confirm WAIL / ATTACK / FAST WAIL, and an always-on full-width **STOP** bar on every screen.

@@ -253,6 +253,8 @@ function wwSummary({ full }) {
         chipEl(!d.everTestedLink ? 'warn' : d.linkOk ? 'ok' : 'bad', 'Siren link ' + (!d.everTestedLink ? 'untested' : d.linkOk ? 'OK' : 'FAILED')),
         chipEl(d.stale ? 'warn' : 'ok', d.stale ? 'Alert data stale' : 'Alert data fresh'),
         chipEl('', 'Last poll ' + d.lastPoll));
+      // Absent on Weather Watcher firmware older than 2.2.0.
+      if (d.pollEverySec) chips.append(chipEl('', 'Polling every ' + d.pollEverySec + ' s' + (d.pollTier === 'normal' ? '' : ' (' + d.pollTier + ' active)')));
       const list = d.currentAlerts || [];
       if (full) alerts.replaceChildren(...(list.length ? list.map((a) => alertBlock(a)) : [el('p', { class: 'empty', text: 'No active warnings or watches for this location.' })]));
       else alerts.replaceChildren(el('p', { class: 'empty', text: list.length ? list.length + ' active - see the banner above.' : 'No active warnings or watches.' }));

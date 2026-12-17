@@ -4,6 +4,7 @@
 #include "motors.h"
 #include "settings.h"
 #include "runlog.h"
+#include "led_pattern.h"
 
 enum class State : uint8_t {
     IDLE,
@@ -60,8 +61,7 @@ public:
         runMode     = RunMode::NONE;
         stateTs     = 0;
         runStartTs_ = 0;
-        heartbeatTs_ = 0;
-        heartbeatOn_ = false;
+        heartbeat_.reset(millis());
         meshFlashActive_ = false;
     }
 
@@ -70,6 +70,10 @@ public:
     // alert's VTEC-derived tracking id, both carried into the run log for
     // later troubleshooting/cross-reference. Left null for every other
     // trigger source.
+    // What the idle heartbeat should show (led_pattern.h). Set from main.cpp,
+    // which can see the Weather Watcher link and Wi-Fi; this class can't.
+    void setHeartbeatLevel(HeartbeatLevel level) { heartbeatLevel_ = level; }
+
     bool trigger(RunMode mode, TriggerSource source = TriggerSource::LOCAL,
                  const char* alertType = nullptr, const char* alertId = nullptr) {
         if (state != State::IDLE || otaActive || rotatorJogActive) return false;
@@ -250,8 +254,7 @@ public:
                 if (now - doneTs_ >= 100) {
                     state = State::IDLE;
                     digitalWrite(STATUS_LED, LOW);
-                    heartbeatTs_ = now;
-                    heartbeatOn_ = false;
+                    heartbeat_.reset(now);
                     recordRun(now);
                 }
             }
@@ -329,8 +332,6 @@ public:
     uint32_t lastTriggerEpoch() const { return logEpoch_; }
 
 private:
-    static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 30000;  // idle "still alive" flash every 30s
-    static constexpr uint32_t HEARTBEAT_FLASH_MS    = 150;    // flash duration
     static constexpr uint32_t WEB_KEEPALIVE_TIMEOUT_MS = 2000;
     static constexpr uint32_t MESH_FLASH_PULSE_MS = 60;  // per-step duration of the mesh-ack double-flash
 
@@ -344,7 +345,7 @@ private:
     // Drives STATUS_LED for the current state: a mesh-ack flash takes
     // priority and overlays everything else; otherwise steady-on while
     // STOPPING, a strobe burst/gap pattern while a run is active, and an
-    // idle heartbeat blip otherwise.
+    // idle heartbeat (led_pattern.h) otherwise.
     void updateStatusLed_(uint32_t now) {
         if (meshFlashActive_) {
             if (now - meshFlashTs_ >= MESH_FLASH_PULSE_MS) {
@@ -365,18 +366,9 @@ private:
         }
 
         if (state == State::IDLE) {
-            // Idle "heartbeat": a brief flash every HEARTBEAT_INTERVAL_MS so
-            // an idle (LED-off) controller doesn't look indistinguishable
-            // from one that's powered off.
-            if (!heartbeatOn_ && now - heartbeatTs_ >= HEARTBEAT_INTERVAL_MS) {
-                heartbeatTs_ = now;
-                heartbeatOn_ = true;
-                digitalWrite(STATUS_LED, HIGH);
-            } else if (heartbeatOn_ && now - heartbeatTs_ >= HEARTBEAT_FLASH_MS) {
-                heartbeatTs_ = now;
-                heartbeatOn_ = false;
-                digitalWrite(STATUS_LED, LOW);
-            }
+            // Idle "heartbeat", so an idle controller doesn't look powered off
+            // and shows watches, warnings and faults at a glance.
+            digitalWrite(STATUS_LED, heartbeat_.update(now, heartbeatLevel_) ? HIGH : LOW);
             return;
         }
 
@@ -446,8 +438,8 @@ private:
     uint32_t ledStrobePulseTs_ = 0;
     bool     ledStrobeInBurst_ = true;
     bool     ledOn_          = false;
-    uint32_t heartbeatTs_    = 0;
-    bool     heartbeatOn_    = false;
+    HeartbeatLed   heartbeat_;
+    HeartbeatLevel heartbeatLevel_ = HeartbeatLevel::NORMAL;
     uint32_t webKeepaliveTs_ = 0;
     bool     failsafeStop_   = false;
     bool     meshFlashActive_ = false;

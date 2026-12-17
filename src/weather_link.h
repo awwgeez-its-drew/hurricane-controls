@@ -58,7 +58,25 @@ public:
                 line_[lineLen_++] = c;
             }
         }
+        noteSirenAlert();
         sendStatusEvents();
+    }
+
+    // What the idle status LED should show for what this link currently says
+    // (led_pattern.h). An active alert outranks a link/poll fault.
+    HeartbeatLevel heartbeatLevel() const {
+        HeartbeatLevel level = HeartbeatLevel::NORMAL;
+        if (lost() || (finalReported() && !reportedOk())) level = HeartbeatLevel::FAULT;
+        for (uint8_t i = 0; i < alertCount_; i++) {
+            const LinkedAlert& a = alerts_[i];
+            if (!alertCurrent(a)) continue;
+            const bool watch = a.category == 8 || a.category == 9; // AlertCategory::*_WATCH
+            HeartbeatLevel l = watch ? HeartbeatLevel::WATCH
+                             : soundedSiren(a.vtecKey) ? HeartbeatLevel::SIREN_ALERT
+                             : HeartbeatLevel::WARNING;
+            if (l > level) level = l;
+        }
+        return level;
     }
 
     // ── Weather Watcher's self-reported health, pushed unprompted over this
@@ -215,6 +233,45 @@ private:
     uint8_t     pendingCount_     = 0;
     bool        receivingAlerts_  = false;
     uint32_t    lastAlertsRxMs_   = 0;
+
+    // Ids of the alerts that sounded the siren since boot (a ring; the run log
+    // covers reboots).
+    static constexpr uint8_t MAX_SIREN_KEYS = 8;
+    char    sirenKeys_[MAX_SIREN_KEYS][20] = {};
+    uint8_t sirenKeyNext_ = 0;
+
+    // Records an alert as having sounded the siren: it started a run, or it
+    // arrived while a weather-triggered run was already sounding.
+    void rememberSirenAlert(const char* id) {
+        if (!id || !*id || !strcmp(id, "-")) return;
+        for (const auto& k : sirenKeys_) if (!strcmp(k, id)) return;
+        strlcpy(sirenKeys_[sirenKeyNext_], id, sizeof(sirenKeys_[0]));
+        sirenKeyNext_ = (sirenKeyNext_ + 1) % MAX_SIREN_KEYS;
+    }
+
+    void noteSirenAlert() {
+        if (sm.isActive() && sm.lastTriggerSource == TriggerSource::NWS_ALERT) rememberSirenAlert(lastAlertId_);
+    }
+
+    bool soundedSiren(const char* id) const {
+        if (!*id || !strcmp(id, "-")) return false;
+        for (const auto& k : sirenKeys_) if (!strcmp(k, id)) return true;
+        const uint32_t now = clockValid() ? (uint32_t)time(nullptr) : 0;
+        for (uint8_t i = 0; i < runLog.count(); i++) {
+            const RunEntry& e = runLog.recent(i);
+            // Ids repeat from year to year, so old log entries don't count.
+            if (e.source == (uint8_t)TriggerSource::NWS_ALERT && !strcmp(e.alertId, id) &&
+                (!now || !e.epoch || now - e.epoch < 48UL * 3600)) return true;
+        }
+        return false;
+    }
+
+    // Unexpired by NWS's own time when both clocks allow; otherwise only as
+    // fresh as the last list received (the longest poll interval is 1 h).
+    bool alertCurrent(const LinkedAlert& a) const {
+        if (a.expEpoch && clockValid()) return a.expEpoch > (uint32_t)time(nullptr);
+        return millis() - lastAlertsRxMs_ < 2UL * 3600000UL;
+    }
 
     void reply(const char* msg) { Serial1.println(msg); }
 
@@ -474,11 +531,16 @@ private:
         if (sm.otaActive)                              { ackReply(alertId, "OTA"); return; }
         if (sm.rotatorJogActive)                       { ackReply(alertId, "JOG"); return; }
         if (sm.state == State::STOPPING)               { ackReply(alertId, "STOPPING"); return; }
-        if (sm.state != State::IDLE) { ackReply(alertId, "ACTIVE", runModeWord(sm.runMode)); return; }
+        if (sm.state != State::IDLE) {
+            if (sm.lastTriggerSource == TriggerSource::NWS_ALERT) rememberSirenAlert(alertId);
+            ackReply(alertId, "ACTIVE", runModeWord(sm.runMode));
+            return;
+        }
 
         strlcpy(lastAlertDesc_, desc ? desc : "", sizeof(lastAlertDesc_));
         strlcpy(lastAlertId_, alertId ? alertId : "", sizeof(lastAlertId_));
         if (sm.trigger(mode, TriggerSource::NWS_ALERT, lastAlertDesc_, lastAlertId_)) {
+            rememberSirenAlert(alertId);
             ackReply(alertId, "TRIGGERED");
         } else {
             // Race: passed every check above but trigger() still refused

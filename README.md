@@ -125,9 +125,15 @@ without needing the web UI open:
 
 | State | LED |
 |-------|-----|
-| Idle | Off, with a brief 150ms heartbeat flash once every 30 seconds |
-| Starting up / running (any active mode) | Blinking (toggles every 250ms, ~2 Hz) |
+| Idle, all normal | One brief (150ms) flash every 30 seconds |
+| Idle, fault: Weather Watcher failing to poll or gone quiet, or home Wi-Fi down | 2 fast flashes every 30 seconds |
+| Idle, tornado or severe thunderstorm watch | 3 fast flashes every 30 seconds |
+| Idle, warning that has not sounded the siren | 5 fast flashes every 30 seconds |
+| Idle, warning still active after it sounded the siren | Continuous fast flashing |
+| Starting up / running (any active mode) | Strobe: bursts of rapid flashes with a short gap |
 | Stopping (shutdown sequence in progress) | Steady on |
+
+When more than one idle row applies, the lowest one in the table shows.
 
 ## Network security note
 
