@@ -186,8 +186,11 @@ board) lives in this page's navbar, not the public Dashboard's.
   network or fall back to AP-only mode.
 - **Security** — change the login password (same complexity policy as the
   main board: 8+ characters, upper/lower/digit/special).
-- **Alert Location** — latitude/longitude (not a zip/city), poll interval,
-  and the User-Agent contact string.
+- **Alert Location** — latitude/longitude (not a zip/city), the User-Agent
+  contact string, and polling: the normal interval, optional faster intervals
+  while a watch or a warning is active (off by default; 30 s is the fastest
+  allowed, and they never slow polling down), and how many failed polls in a
+  row it takes to notify (1-20, default 3).
 - **Trigger Modes** — an independent run mode (`OFF`/`WAIL`/`ATTACK`/
   `FASTWAIL`) for each of the 6 Tornado/Severe-T-storm categories, the
   re-trigger-on-escalation toggle, and the **Other Extreme Emergency**
@@ -220,7 +223,7 @@ board) lives in this page's navbar, not the public Dashboard's.
   which alert categories notify (independent of whether that category's
   siren mode is OFF — "notify but don't trigger" and "trigger but don't
   notify" are both expressible), plus toggles for faults (NWS polling
-  failing, once 3 polls in a row have failed, then a single "polling
+  failing, once the set number of polls in a row have failed, then a single "polling
   restored" after the first success; and a siren that never confirmed a command), the three non-NWS activation
   sources (physical button/web UI/Meshtastic), the siren stopping/cycle
   completing, lockout/weather-trigger toggles + a locked button pressed,
@@ -326,12 +329,12 @@ cadence), once immediately at startup, and again right after every NWS poll.
 | Just booted, WiFi not up yet (first 2 minutes) | `PENDING Connecting to Wi-Fi` |
 | WiFi down | `ERROR WiFi not connected` |
 | WiFi up, no poll has reached the network yet | `PENDING Waiting for first poll` |
-| Last 3 or more polls in a row failed | `ERROR <the poll error, truncated>` |
-| Last poll failed, but fewer than 3 in a row | unchanged (`OK`, or `PENDING Waiting for first poll` if none has ever succeeded) |
+| Last N or more polls in a row failed (N = the failed-poll setting, default 3) | `ERROR <the poll error, truncated>` |
+| Last poll failed, but fewer than N in a row | unchanged (`OK`, or `PENDING Waiting for first poll` if none has ever succeeded) |
 | Otherwise | `OK All systems normal` |
 
 A failed poll is reported as `ERROR` only once it is confirmed, i.e. after
-**3 consecutive failed attempts** (about 30 seconds with the normal retry
+**N consecutive failed attempts** (default 3, about 30 seconds with the normal retry
 timing). The first successful poll clears it immediately. This is the same
 threshold as the ntfy "NWS polling failing / restored" pushes (below), so the
 main board's Meshtastic `WEATHER WATCHER ERROR` / `RECOVERED` messages and its

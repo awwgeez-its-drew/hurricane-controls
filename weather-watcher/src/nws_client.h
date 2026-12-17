@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "other_extreme_types.h"
 #include "poll_fault.h"
+#include "poll_rate.h"
 #include "pds.h"
 #include "alertlog.h"
 #include "ntfy.h"
@@ -229,6 +230,24 @@ public:
         return lastSuccessMs_ ? (millis() - lastSuccessMs_) / 1000 : 0;
     }
 
+    // The polling interval in force now — faster while a watch or warning in
+    // the last good poll is still unexpired. Also shown on the dashboards.
+    PollChoice pollRate() const {
+        CtrlLock lock;
+        const Settings& s = settingsMgr.s;
+        bool watch = false, warning = false;
+        uint32_t t = nowEpoch();
+        for (uint8_t i = 0; i < currentAlertCount_; i++) {
+            const CurrentAlert& a = currentAlerts_[i];
+            if (t && a.expEpoch && a.expEpoch <= t) continue;
+            if (categoryIsWatch(a.category)) watch = true;
+            else warning = true;
+        }
+        PollRates r = { s.pollIntervalSec, s.watchPollEnabled, s.watchPollSec,
+                        s.warningPollEnabled, s.warningPollSec };
+        return choosePollRate(r, watch, warning);
+    }
+
     // Called from main.cpp when Wi-Fi (re)joins the home network.
     void requestPollSoon() { pollSoon_ = true; }
 
@@ -289,8 +308,11 @@ private:
     PollFaultTracker pollFault_;
 
     uint32_t nextPollDelayMs() const {
-        uint32_t intervalMs = settingsMgr.s.pollIntervalSec * 1000UL;
-        if (retryAfterMs_) return retryAfterMs_ < intervalMs ? retryAfterMs_ : intervalMs;
+        uint32_t intervalMs = pollRate().sec * 1000UL;
+        // A server-requested wait is capped by the *normal* interval, so an
+        // accelerated rate never overrides a rate limit.
+        uint32_t normalMs = settingsMgr.s.pollIntervalSec * 1000UL;
+        if (retryAfterMs_) return retryAfterMs_ < normalMs ? retryAfterMs_ : normalMs;
         if (consecutiveFailures_ == 0) return intervalMs;
         uint32_t backoff = WX_BACKOFF_SCHEDULE_MS[
             consecutiveFailures_ - 1 < 4 ? consecutiveFailures_ - 1 : 3];
@@ -569,17 +591,16 @@ private:
             consecutiveFailures_++;
         }
         // Notifications are debounced (poll_fault.h): "failing" only after
-        // PollFaultTracker::NOTIFY_AFTER consecutive failed attempts, and a
-        // single "restored" on the first success after that. A blip of one or
-        // two failures sends nothing. (The dashboard's own status still shows
-        // every failure immediately; only notifications and the report to the
-        // main board wait.)
-        PollFaultTracker::Notice n = pollFault_.onResult(ok);
+        // settings' pollFailNotifyAfter consecutive failed attempts, and a
+        // single "restored" on the first success after that. A shorter blip
+        // sends nothing. (The dashboard's own status still shows every failure
+        // immediately; only notifications and the report to the main board wait.)
+        PollFaultTracker::Notice n = pollFault_.onResult(ok, (uint8_t)settingsMgr.s.pollFailNotifyAfter);
         if (n == PollFaultTracker::Notice::FAILING) {
             int8_t pri = settingsMgr.s.ntfyPriFaults;
             if (pri > 0) {
                 ntfy.notify(pri, "NWS polling failing",
-                    String((unsigned)PollFaultTracker::NOTIFY_AFTER) + " polls in a row have failed. Last error: " + err, "warning");
+                    String("Consecutive failed polls: ") + (unsigned)pollFault_.streak() + ". Last error: " + err, "warning");
             } else {
                 pollFault_.failingNoticeNotSent();   // Faults is off: don't send a stray "restored" later
             }
@@ -1062,8 +1083,8 @@ private:
         if (!wifiOk && !polledOnline_ && millis() < STARTUP_GRACE_MS) { state = "PENDING"; detail = "Connecting to Wi-Fi"; }
         else if (!wifiOk)            { state = "ERROR";   detail = "WiFi not connected"; }
         else if (!polledOnline_)     { state = "PENDING"; detail = "Waiting for first poll"; }
-        // A failed poll is reported as ERROR only once it's confirmed (3 in a
-        // row, poll_fault.h), so the main board's Meshtastic "WEATHER WATCHER
+        // A failed poll is reported as ERROR only once it's confirmed (the
+        // Settings threshold, poll_fault.h), so the main board's Meshtastic "WEATHER WATCHER
         // ERROR / RECOVERED" messages follow the same rule as the ntfy pushes.
         else if (!lastPollSuccess_ && pollFault_.confirmedBad()) { state = "ERROR"; detail = lastPollError_; }
         else if (!lastPollSuccess_ && lastSuccessMs_ == 0)        { state = "PENDING"; detail = "Waiting for first poll"; }

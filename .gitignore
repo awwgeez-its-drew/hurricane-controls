@@ -9,3 +9,7 @@ dashboard/dist
 
 __pycache__/
 *.pyc
+
+# Android signing keys - never commit
+*.keystore
+*.jks

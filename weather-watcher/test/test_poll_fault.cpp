@@ -59,6 +59,16 @@ int main() {
         CHECK(t.onResult(false) == N::NONE);
         CHECK(t.onResult(true) == N::RESTORED);
     }
+    { // the threshold is adjustable
+        PollFaultTracker t;
+        CHECK(t.onResult(false, 1) == N::FAILING); CHECK(t.confirmedBad());
+        CHECK(t.onResult(true, 1)  == N::RESTORED);
+        for (int i = 0; i < 4; i++) CHECK(t.onResult(false, 5) == N::NONE);
+        CHECK(!t.confirmedBad());
+        CHECK(t.onResult(false, 5) == N::FAILING);
+        CHECK(t.onResult(false, 10) == N::NONE);
+        CHECK(t.confirmedBad());                 // raising it mid-outage doesn't un-report the outage
+    }
     if (failures) { std::printf("%d check(s) FAILED\n", failures); return 1; }
     std::printf("poll_fault: all checks passed\n");
     return 0;

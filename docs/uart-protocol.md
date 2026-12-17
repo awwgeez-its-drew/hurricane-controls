@@ -37,8 +37,8 @@ from main-board firmware older than 1.10.0.
 
 The Weather Watcher's own WiFi/NWS-API health, pushed unprompted
 whenever it changes meaningfully. `PENDING` = alive but hasn't finished
-its first NWS poll yet. A failed poll is reported as `ERROR` only after 3
-consecutive failures. Folded into the Settings page's Weather Watcher
+its first NWS poll yet. A failed poll is reported as `ERROR` only after the
+Weather Watcher's failed-poll threshold (default 3) of consecutive failures. Folded into the Settings page's Weather Watcher
 card and the Meshtastic `STATUS`/`PING` replies' `WW:` field.
 
 ### `WX TIME <epoch>` (WW → main, fire-and-forget)

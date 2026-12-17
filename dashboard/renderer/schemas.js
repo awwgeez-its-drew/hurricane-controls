@@ -128,8 +128,19 @@ const WW_SCHEMA = [
     fields: [
       { k: 'latitude', label: 'Latitude', t: 'float', min: -90, max: 90 },
       { k: 'longitude', label: 'Longitude', t: 'float', min: -180, max: 180 },
-      { k: 'pollIntervalSec', label: 'Check NWS every (seconds)', t: 'int', min: 30, max: 3600, help: 'Lower than 30 would get this device rate-limited.' },
       { k: 'userAgentContact', label: 'Contact (email) for NWS', t: 'text', maxlen: 63 },
+    ],
+  },
+  {
+    title: 'NWS polling', hint: 'A watch or warning can only speed polling up. 30 seconds is the fastest allowed, to avoid being rate-limited.',
+    fields: [
+      { k: 'pollIntervalSec', label: 'Normal: check every (seconds)', t: 'int', min: 30, max: 3600 },
+      { k: 'watchPollEnabled', label: 'Poll faster while a watch is active', t: 'bool' },
+      { k: 'watchPollSec', label: 'During a watch: every (seconds)', t: 'int', min: 30, max: 3600 },
+      { k: 'warningPollEnabled', label: 'Poll faster still while a warning is active', t: 'bool' },
+      { k: 'warningPollSec', label: 'During a warning: every (seconds)', t: 'int', min: 30, max: 3600 },
+      { k: 'pollFailNotifyAfter', label: 'Failed polls in a row before notifying', t: 'int', min: 1, max: 20,
+        help: 'Also when the siren controller is told polling is failing.' },
     ],
   },
   {

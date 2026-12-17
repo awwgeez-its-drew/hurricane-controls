@@ -5,6 +5,28 @@ as a set. Main-board and Weather Watcher versions are independent
 (different `FW_VERSION` in each board's `config.h`), listed together here
 by the release they shipped in.
 
+## 2.2.0 / Weather Watcher 2.2.0
+
+Faster polling when the weather turns, and a status LED that says what's
+going on. Flash both boards together.
+
+- **Accelerated polling** (Weather Watcher): two optional faster rates, one
+  while a Tornado or Severe Thunderstorm **watch** is active and a faster one
+  while a **warning** is active (defaults 60 s and 30 s, both **off** until
+  switched on). Fastest allowed is 30 s. A server `Retry-After` is still
+  honoured. The dashboards show the rate in force.
+- **Adjustable failure threshold** (Weather Watcher): how many polls in a row
+  must fail before "NWS polling failing" is sent and the main board is told
+  (1-20, default 3, the previous fixed value).
+- **Heartbeat LED** (main board), while the siren is idle, every 30 s:
+  1 flash normal; 2 fast flashes on a fault (Weather Watcher poll errors or
+  link silent, or home Wi-Fi down); 3 during a watch; 5 during a warning that
+  has not sounded the siren. A warning that did sound the siren flashes fast
+  and continuously after the siren cycle ends, until the alert expires or is
+  cancelled. The most serious state wins.
+- The new settings are in the Weather Watcher's web page, the Windows
+  dashboard (1.4.0) and the Android app (0.3.0).
+
 ## 2.1.1 / Weather Watcher 2.1.1
 
 Scheduled status now goes out at the configured local time, and watches and

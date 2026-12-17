@@ -85,6 +85,11 @@ void loop() {
     {
         CtrlLock lock;
         buttons.update();
+        // Heartbeat LED: Weather Watcher alerts/faults, plus home Wi-Fi being down.
+        HeartbeatLevel level = weatherLink.heartbeatLevel();
+        if (level == HeartbeatLevel::NORMAL && wifiMgr.hasCreds() && !wifiMgr.isConnected())
+            level = HeartbeatLevel::FAULT;
+        sm.setHeartbeatLevel(level);
         sm.update();
         meshBridge.update();
         weatherLink.update();

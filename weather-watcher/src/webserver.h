@@ -461,7 +461,8 @@ function refresh(){
     document.getElementById('clock').textContent=d.currentTime;
     if(d.tempF!=null)document.getElementById('tempF').textContent=d.tempF;
     if(d.uptime!=null)document.getElementById('uptime').textContent=fmtUp(d.uptime);
-    document.getElementById('lastPoll').textContent='Last polling attempt: '+d.lastPoll;
+    document.getElementById('lastPoll').textContent='Last polling attempt: '+d.lastPoll+
+      (d.pollEverySec?' — polling every '+d.pollEverySec+' s'+(d.pollTier!=='normal'?' ('+d.pollTier+' active)':''):'');
     renderCurrentAlerts(d.currentAlerts);
     const rs=JSON.stringify(d.recentAlerts||[]);
     if(rs!==lastRecentSig){lastRecentSig=rs;renderRecentAlerts(d.recentAlerts);}
@@ -623,8 +624,15 @@ input[type=checkbox]:focus-visible{box-shadow:0 0 0 3px rgba(56,189,248,.35)}
   <div class="g2">
     <div><label for="lat">Latitude</label><input type="text" id="lat" class="mono" placeholder="e.g. 35.4676"></div>
     <div><label for="lon">Longitude</label><input type="text" id="lon" class="mono" placeholder="e.g. -97.5164"></div>
-    <div><label for="pollSec">Poll every (seconds)</label><input type="number" id="pollSec" min="30" step="1"></div>
+    <div><label for="pollSec">Normal poll every (seconds)</label><input type="number" id="pollSec" min="30" max="3600" step="1"></div>
     <div><label for="uaContact">Contact for the NWS User-Agent</label><input type="text" id="uaContact" placeholder="e.g. you@example.com"><p class="hint" style="margin-top:6px">Required by api.weather.gov.</p></div>
+  </div>
+  <div class="trow"><label for="watchPollOn">Poll faster while a watch is active</label><input type="checkbox" id="watchPollOn"></div>
+  <div class="trow"><label for="warnPollOn">Poll faster still while a warning is active</label><input type="checkbox" id="warnPollOn"></div>
+  <div class="g2">
+    <div><label for="watchPollSec">During a watch, every (seconds)</label><input type="number" id="watchPollSec" min="30" max="3600" step="1"></div>
+    <div><label for="warnPollSec">During a warning, every (seconds)</label><input type="number" id="warnPollSec" min="30" max="3600" step="1"></div>
+    <div><label for="pollFailN">Failed polls in a row before notifying</label><input type="number" id="pollFailN" min="1" max="20" step="1"><p class="hint" style="margin-top:6px">Also when the main board is told polling is failing.</p></div>
   </div>
   <div class="actions"><button class="btn save" onclick="saveLocation()">Save location</button></div>
   <div class="msg" id="xm"></div>
@@ -853,6 +861,11 @@ fetch('/settings-data').then(r=>r.json()).then(d=>{
   document.getElementById('lat').value=d.latitude||'';
   document.getElementById('lon').value=d.longitude||'';
   document.getElementById('pollSec').value=d.pollIntervalSec||120;
+  document.getElementById('watchPollOn').checked=!!d.watchPollEnabled;
+  document.getElementById('watchPollSec').value=d.watchPollSec||60;
+  document.getElementById('warnPollOn').checked=!!d.warningPollEnabled;
+  document.getElementById('warnPollSec').value=d.warningPollSec||30;
+  document.getElementById('pollFailN').value=d.pollFailNotifyAfter||3;
   document.getElementById('uaContact').value=d.userAgentContact||'';
   setMode('torUcMode',d.tornadoUnconfirmedMode||'OFF');
   setMode('torCfMode',d.tornadoConfirmedMode||'WAIL');
@@ -921,6 +934,11 @@ function saveLocation(){
     latitude: parseFloat(document.getElementById('lat').value||0),
     longitude: parseFloat(document.getElementById('lon').value||0),
     pollIntervalSec: parseInt(document.getElementById('pollSec').value||120,10),
+    watchPollEnabled: document.getElementById('watchPollOn').checked,
+    watchPollSec: parseInt(document.getElementById('watchPollSec').value||60,10),
+    warningPollEnabled: document.getElementById('warnPollOn').checked,
+    warningPollSec: parseInt(document.getElementById('warnPollSec').value||30,10),
+    pollFailNotifyAfter: parseInt(document.getElementById('pollFailN').value||3,10),
     userAgentContact: document.getElementById('uaContact').value.trim(),
   };
   post('/settings-data',b).then(d=>msg('xm',d.ok?'Saved!':'Error',d.ok));
@@ -1385,6 +1403,11 @@ private:
                     clampFloat(doc, "latitude",  s.latitude,  -90.0f,  90.0f);
                     clampFloat(doc, "longitude", s.longitude, -180.0f, 180.0f);
                     clampUInt(doc, "pollIntervalSec", s.pollIntervalSec, 30, 3600);
+                    if (doc["watchPollEnabled"].is<bool>()) s.watchPollEnabled = doc["watchPollEnabled"].as<bool>();
+                    clampUInt(doc, "watchPollSec", s.watchPollSec, 30, 3600);
+                    if (doc["warningPollEnabled"].is<bool>()) s.warningPollEnabled = doc["warningPollEnabled"].as<bool>();
+                    clampUInt(doc, "warningPollSec", s.warningPollSec, 30, 3600);
+                    clampUInt(doc, "pollFailNotifyAfter", s.pollFailNotifyAfter, 1, 20);
                     if (doc["userAgentContact"].is<const char*>())
                         strlcpy(s.userAgentContact, doc["userAgentContact"].as<const char*>(), sizeof(s.userAgentContact));
                     applyMode(doc, "tornadoUnconfirmedMode", s.tornadoUnconfirmedMode, sizeof(s.tornadoUnconfirmedMode));
@@ -1585,6 +1608,11 @@ private:
         doc["latitude"]         = s.latitude;
         doc["longitude"]        = s.longitude;
         doc["pollIntervalSec"]  = s.pollIntervalSec;
+        doc["watchPollEnabled"]    = s.watchPollEnabled;
+        doc["watchPollSec"]        = s.watchPollSec;
+        doc["warningPollEnabled"]  = s.warningPollEnabled;
+        doc["warningPollSec"]      = s.warningPollSec;
+        doc["pollFailNotifyAfter"] = s.pollFailNotifyAfter;
         doc["tornadoUnconfirmedMode"]        = s.tornadoUnconfirmedMode;
         doc["tornadoConfirmedMode"]          = s.tornadoConfirmedMode;
         doc["tornadoEmergencyMode"]          = s.tornadoEmergencyMode;
@@ -1746,6 +1774,11 @@ private:
         } else {
             uint32_t ep = nwsClient.lastPollEpoch();
             doc["lastPoll"] = (ep > 0) ? formatEpoch(ep, "%Y-%m-%d %H:%M:%S") : String("Just now (clock not yet synced)");
+        }
+        {
+            PollChoice pc = nwsClient.pollRate();
+            doc["pollEverySec"] = pc.sec;
+            doc["pollTier"] = pc.tier == PollTier::WARNING ? "warning" : pc.tier == PollTier::WATCH ? "watch" : "normal";
         }
 
         JsonArray arr = doc["currentAlerts"].to<JsonArray>();
