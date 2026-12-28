@@ -112,8 +112,14 @@ const b64 = (s) => s;
     await m.shot('overview');
   });
 
-  await t('holding WAIL asks for the unlock once, then the siren starts', async () => {
+  await t('holding WAIL while locked only unlocks; holding again starts the siren', async () => {
     assert.strictEqual(await m.bio(), 0);
+    siren.S.cmds = [];
+    await hold('.page.on .modes.big .hold.wail', 1300);
+    await until(() => document.querySelector('#authChip').textContent.includes('Unlocked'));
+    await sleep(600);
+    assert.deepStrictEqual(siren.S.cmds, [], 'the command pressed while locked is not sent');
+    assert.strictEqual(siren.S.mode, 'idle');
     await hold('.page.on .modes.big .hold.wail', 1300);
     await until(() => document.querySelector('.page.on .hero .mode').textContent === 'Wail');
     assert.strictEqual(siren.S.mode, 'wail');
@@ -164,6 +170,11 @@ const b64 = (s) => s;
     assert.strictEqual(siren.S.calls.length, n, 'no polling while the app is in the background');
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await until(() => document.querySelector('.page.on .hero .mode').textContent === 'Idle');
+  });
+  await t('coming back from the background finds the controls locked', async () => {
+    await until(() => document.querySelector('#authChip').textContent.includes('Locked'));
+    await page.evaluate(() => { document.querySelector('#authChip').click(); });       // unlock again for the settings tests
+    await until(() => document.querySelector('#authChip').textContent.includes('Unlocked'));
   });
   await t('settings: only the changed value is sent, in the board\'s unit', async () => {
     await page.click('.page.on .tabs button:has-text("Settings")');

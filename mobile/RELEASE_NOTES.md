@@ -1,6 +1,11 @@
-**Hurricane Controls for Android 0.3.0**: control the siren controller **and** the Weather Watcher from your phone, and get the Weather Watcher's ntfy alerts as notifications. It uses the boards' existing web API, so **no firmware changes are needed**. Requires **Android 13 or newer**.
+**Hurricane Controls for Android 0.4.0**: control the siren controller **and** the Weather Watcher from your phone, and get the Weather Watcher's ntfy alerts as notifications. It uses the boards' existing web API, so **no firmware changes are needed**. Requires **Android 13 or newer**.
 
-### What's new in 0.3.0
+### What's new in 0.4.0
+- **A command pressed while locked is not sent:** you are asked to unlock, and then you press the command again. This stops a quick face unlock from starting something you did not mean to.
+- **Locks in the background:** leaving the app locks the controls straight away.
+- No firmware changes are needed for these.
+
+### Earlier: 0.3.0
 - **Faster polling during watches and warnings:** optional, off until switched on, on **Weather Watcher → NWS polling**, next to the normal interval. The Weather Watcher status shows the rate in force.
 - **Failed polls before notifying:** now adjustable (1-20, default 3).
 - These need board firmware **2.2.0**, which also adds status-LED patterns for faults, watches and warnings.
@@ -14,7 +19,7 @@
 ### What it does
 - **Overview:** live siren state, a colour-coded banner of active warnings and watches, hold-to-confirm WAIL / ATTACK / FAST WAIL, and an always-on full-width **STOP** bar on every screen.
 - **Siren and Weather pages:** press-and-hold MANUAL, Growl test, panel lock, TEST MODE, run log, alert history and the settings (including the Weather Watcher's notification priorities).
-- **Fingerprint / face / screen-lock** before starting the siren or changing settings; one unlock lasts 5 minutes. STOP never needs it.
+- **Fingerprint / face / screen-lock** before starting the siren or changing settings; one unlock lasts 5 minutes or until the app goes to the background. A command pressed while locked must be pressed again after unlocking. STOP never needs it.
 - **Phone alerts:** shows your ntfy topic's notifications on the phone, even when the app is closed.
 
 ### Install

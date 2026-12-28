@@ -1,6 +1,11 @@
-**Hurricane Controls Dashboard v1.4**, an update to the Windows desktop app that controls the siren controller **and** the Weather Watcher from one window. It uses the boards' existing web API, so **no firmware changes are needed**.
+**Hurricane Controls Dashboard v1.5**, an update to the Windows desktop app that controls the siren controller **and** the Weather Watcher from one window. It uses the boards' existing web API, so **no firmware changes are needed**.
 
-### What's new in 1.4
+### What's new in 1.5
+- **Locks when you put it away:** minimising the window or closing it to the tray now locks the controls, so the next protected action asks for Windows sign-in again. Signing in still carries out the action you pressed.
+- **Quieter tray notice:** the "still running in the tray" notification no longer plays a sound.
+- No firmware changes are needed for these.
+
+### Earlier: 1.4
 - **Faster polling during watches and warnings:** optional, off until switched on, on **Weather Watcher → NWS polling**, next to the normal interval. The Weather Watcher status shows the rate in force.
 - **Failed polls before notifying:** now adjustable (1-20, default 3).
 - These need board firmware **2.2.0**, which also adds status-LED patterns for faults, watches and warnings.
@@ -21,7 +26,7 @@
 - **Weather Watcher:** alert status and history, the siren response for each alert type, location and polling, ntfy push settings, alert-log CSV export. A catastrophic tornado warning is shown as **Tornado Emergency**.
 - **Both boards:** connection manager, firmware (OTA) upload, restart, password / Wi-Fi / hostname changes.
 - **App Settings:** system notifications (with per-event sounds), Windows sign-in, update check.
-- **Windows sign-in** (Windows Hello PIN / fingerprint / face, or your password) before starting the siren or changing settings; unlocks for 5 minutes. STOP never needs it.
+- **Windows sign-in** (Windows Hello PIN / fingerprint / face, or your password) before starting the siren or changing settings; unlocks for 5 minutes, or until the window is minimised or closed to the tray. STOP never needs it.
 
 ### Install
 - `HurricaneDashboard-Setup-*.exe`: installer. `HurricaneDashboard-Portable-*.exe`: runs without installing.
