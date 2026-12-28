@@ -54,7 +54,7 @@ async function doStop() {
   }
   return false;
 }
-const doStart = (mode) => { claxon(); return sirenCmd({ mode }); };
+const doStart = (mode) => { if (!(IS_ANDROID && authLocked())) claxon(); return sirenCmd({ mode }); };
 
 // ── Waveform + lock graphics ────────────────────────────────────────────────
 // Small line graphics drawn above each activation button's label.
@@ -206,7 +206,7 @@ function sirenModes({ full, big }) {
     armHold(bGrowl, 1000, () => doStart('growl'));
     armMomentary(bMan, {
       // If locked, sign in FIRST (a prompt mid-hold would steal focus and release the button).
-      down: async () => { if (authLocked()) { await unlockInteractive(); return false; } claxon(); return sirenCmd({ mode: 'manual' }); },
+      down: async () => { if (authLocked()) { await unlockInteractive(true); return false; } claxon(); return sirenCmd({ mode: 'manual' }); },
       ka: () => sirenCmd({ mode: 'manual-ka' }, { skipIfBusy: true }),
       up: () => sirenCmd({ mode: 'stop' }, { priority: true }),
     });
@@ -355,7 +355,7 @@ function pageSiren() {
   const comps = ['chopper', 'blower', 'rotator'].map((c) => {
     const b = el('button', { class: 'hold comp', type: 'button' }, el('span', { text: c.toUpperCase() }), el('small', { text: 'press and hold' }));
     armMomentary(b, {
-      down: async () => { if (authLocked()) { await unlockInteractive(); return false; } return sirenCmd({ mode: 'test', component: c, on: true }); },
+      down: async () => { if (authLocked()) { await unlockInteractive(true); return false; } return sirenCmd({ mode: 'test', component: c, on: true }); },
       ka: () => sirenCmd({ mode: 'test-ka', component: c }, { skipIfBusy: true }),
       up: () => sirenCmd({ mode: 'test', component: c, on: false }, { priority: true }),
     });

@@ -122,8 +122,12 @@ export function createHc({ transport, secure, biometric, platform = 'android', v
       if (!c.host) return { status: 0, error: 'Board address not set' };
       const why = protectedReason(id, method, path, body);
       if (why) {
-        const g = await gate.ensure(why);
+        // A command that finds the controls locked is never sent, even once the unlock succeeds:
+        // face unlock is quick enough that a stray press would otherwise go straight through.
+        const wasLocked = !gate.unlocked;
+        const g = await gate.ensure(why + ', then repeat the command');
         if (!g.ok) return denied(g);
+        if (wasLocked) return { status: 0, code: 'REATTEMPT', error: 'Controls were locked - nothing was sent. Now unlocked: repeat the command.' };
       }
       try {
         const r = await c.request(method, path, { body, priority: opts.priority, skipIfBusy: opts.skipIfBusy });

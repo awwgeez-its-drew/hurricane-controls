@@ -181,8 +181,8 @@ const SIGNIN = IS_ANDROID ? 'Device unlock' : 'Windows sign-in';
 // ── Sign-in state (pushed from the app's main side, which enforces it) ──
 const AUTH = { required: false, until: 0, available: false, enabled: true };
 const authLocked = () => AUTH.required && Date.now() >= AUTH.until;
-async function unlockInteractive() {
+async function unlockInteractive(fromControl) {
   const r = await hc.unlock();
-  toast(r.ok ? 'Unlocked for 5 minutes' : r.error, r.ok ? 'ok' : 'er');
+  toast(r.ok ? (IS_ANDROID && fromControl ? 'Controls were locked - nothing was sent. Now unlocked: repeat the command.' : 'Unlocked for 5 minutes') : r.error, r.ok ? 'ok' : 'er');
   return !!r.ok;
 }

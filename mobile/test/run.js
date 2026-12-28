@@ -151,6 +151,9 @@ await t('the unlock gate: start needs a unlock, STOP never does, cancel fails cl
   assert.strictEqual(siren.S.mode, 'idle', 'refused = nothing sent');
   b.mode = 'allow';
   r = await h.req('siren', 'POST', '/cmd', { mode: 'wail' });
+  assert.strictEqual(r.code, 'REATTEMPT');
+  assert.strictEqual(siren.S.mode, 'idle', 'unlocking alone must not send the command');
+  r = await h.req('siren', 'POST', '/cmd', { mode: 'wail' });
   assert.deepStrictEqual(r.json, { ok: true });
   const callsAfterUnlock = b.calls;
   await h.req('siren', 'POST', '/settings-data', { wailDuration: 60000 });      // inside the 5-minute window
