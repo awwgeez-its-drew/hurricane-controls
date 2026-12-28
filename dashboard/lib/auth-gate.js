@@ -16,6 +16,7 @@
 // A credential prompt must never stand between you and stopping the siren.
 
 const UNLOCK_MS = 5 * 60 * 1000;
+const REATTEMPT_MESSAGE = 'Controls were locked - nothing was sent. Now unlocked: repeat the command.';
 
 const START_MODES = new Set(['wail', 'attack', 'fastwail', 'manual', 'growl', 'btn-lock']);
 const CONFIG_POSTS = /^\/(settings-data|password|ap-password|wifi-data|ntfy-token|restart)$/;
@@ -53,6 +54,16 @@ class AuthGate {
 
   lock() { this.until = 0; if (this.onChange) this.onChange(); }
 
+  /**
+   * For commands: one that finds the gate locked is never sent, even once the unlock succeeds.
+   * Face unlock is quick enough that a stray press would otherwise go straight through.
+   */
+  async ensureForCommand(reason) {
+    if (this.unlocked) return { ok: true };
+    const g = await this.ensure(reason + ', then repeat the command');
+    return g.ok ? { ok: false, reason: 'reattempt', message: REATTEMPT_MESSAGE } : g;
+  }
+
   /** Resolves {ok:true} when allowed; {ok:false, message} when cancelled/denied/unavailable. */
   async ensure(reason) {
     if (this.unlocked) return { ok: true };
@@ -73,4 +84,4 @@ class AuthGate {
   }
 }
 
-module.exports = { AuthGate, protectedReason, UNLOCK_MS };
+module.exports = { AuthGate, protectedReason, UNLOCK_MS, REATTEMPT_MESSAGE };

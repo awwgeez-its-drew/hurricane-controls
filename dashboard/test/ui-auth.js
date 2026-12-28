@@ -95,6 +95,15 @@ const t = async (name, fn) => { try { await fn(); console.log('  ok   ' + name);
     assert.deepStrictEqual(c.ww.S.lastSettingsPost, { tornadoUnconfirmedMode: 'ATTACK' });
     assert.strictEqual(await c.prompts(), n + 1);
   });
+  await t('minimise and close-to-tray lock the controls', async () => {
+    for (const ev of ['minimize', 'hide']) {
+      await c.app.evaluate(({ BrowserWindow }, e) => {
+        global.__hcGate.until = Date.now() + 60000;
+        BrowserWindow.getAllWindows()[0].emit(e);
+      }, ev);
+      assert.strictEqual(await c.app.evaluate(() => global.__hcGate.until), 0, ev);
+    }
+  });
   await t('turning protection OFF needs sign-in, then nothing prompts', async () => {
     await c.app.evaluate(() => { global.__hcGate.until = 0; });
     await c.page.click('#navApp');

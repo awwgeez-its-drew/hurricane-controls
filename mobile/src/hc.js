@@ -61,7 +61,7 @@ export function createHc({ transport, secure, biometric, platform = 'android', v
     now,
   });
   gate.onChange = () => schedulePush();
-  const denied = (r) => ({ status: 0, error: r.message, code: 'AUTH_DENIED' });
+  const denied = (r) => ({ status: 0, error: r.message, code: r.reason === 'reattempt' ? 'REATTEMPT' : 'AUTH_DENIED' });
 
   // ── persistence ───────────────────────────────────────────────────────────
   async function load() {
@@ -122,12 +122,8 @@ export function createHc({ transport, secure, biometric, platform = 'android', v
       if (!c.host) return { status: 0, error: 'Board address not set' };
       const why = protectedReason(id, method, path, body);
       if (why) {
-        // A command that finds the controls locked is never sent, even once the unlock succeeds:
-        // face unlock is quick enough that a stray press would otherwise go straight through.
-        const wasLocked = !gate.unlocked;
-        const g = await gate.ensure(why + ', then repeat the command');
+        const g = await gate.ensureForCommand(why);
         if (!g.ok) return denied(g);
-        if (wasLocked) return { status: 0, code: 'REATTEMPT', error: 'Controls were locked - nothing was sent. Now unlocked: repeat the command.' };
       }
       try {
         const r = await c.request(method, path, { body, priority: opts.priority, skipIfBusy: opts.skipIfBusy });
@@ -217,7 +213,7 @@ export function createHc({ transport, secure, biometric, platform = 'android', v
     async info() { return { version, encrypted: true, platform }; },
 
     // ── lifecycle (the app calls these when it goes to / returns from the background) ──
-    pause() { if (paused) return; paused = true; for (const c of Object.values(clients)) c.stopPolling(); },
+    pause() { gate.lock(); if (paused) return; paused = true; for (const c of Object.values(clients)) c.stopPolling(); },
     resume() { if (!paused) return; paused = false; for (const c of Object.values(clients)) c.startPolling(); },
   };
   hc.ready = ready;

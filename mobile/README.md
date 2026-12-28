@@ -15,7 +15,7 @@ Requires **Android 13 or newer**. Not on Google Play: you install the APK from t
 | **Overview** | live siren state, a colour-coded banner of active warnings and watches, hold-to-confirm WAIL / ATTACK / FAST WAIL, animated sound waves while it runs |
 | **Siren / Weather** | MANUAL (press and hold), Growl test, panel lock, TEST MODE, run log, alert history, every setting including the Weather Watcher's notification (ntfy) priorities |
 | **STOP** | a full-width bar pinned to the bottom of every screen; never disabled and never needs the unlock |
-| **Unlock** | fingerprint, face or screen lock before starting the siren or changing settings; one unlock lasts 5 minutes. A command pressed while locked is not sent: unlock, then press it again |
+| **Unlock** | fingerprint, face or screen lock before starting the siren or changing settings; one unlock lasts 5 minutes, or until the app goes to the background. A command pressed while locked is not sent: unlock, then press it again |
 | **Phone alerts** | Setup page: receive your ntfy topic's notifications on this phone, with priority and emoji |
 
 Left to the Windows app and the boards' own pages: firmware updates, CSV export.

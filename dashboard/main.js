@@ -406,6 +406,9 @@ function createWindow() {
     win.hide();
     if (!told) { told = true; raise({ cat: 'test', title: 'Hurricane Siren is still running', body: 'It stays in the system tray so you keep getting notifications. Right-click the tray icon to quit.' }); }
   });
+  // Minimising (or closing to the tray) locks the controls. Not on blur: the sign-in prompt itself takes focus.
+  win.on('minimize', () => gate.lock());
+  win.on('hide', () => gate.lock());
   win.on('closed', () => { win = null; });
 }
 

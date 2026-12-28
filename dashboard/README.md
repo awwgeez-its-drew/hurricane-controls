@@ -75,7 +75,7 @@ Security dialog, limited to the signed-in user) before it will:
 * edit a saved board connection (first-time setup is exempt)
 
 One sign-in unlocks everything for **5 minutes**; click the lock chip in the top bar to
-lock sooner. **STOP, the keep-alives that keep MANUAL running, and all read-only views
+lock sooner. It also locks when minimised or closed to the tray. **STOP, the keep-alives that keep MANUAL running, and all read-only views
 never need it**, so a prompt can't get between you and stopping the siren. If the prompt
 fails for any reason (cancelled, wrong password, PowerShell blocked) the action is
 refused: it fails closed. Turn the protection off under **App Settings > Security**

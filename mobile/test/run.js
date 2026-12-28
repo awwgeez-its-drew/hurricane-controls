@@ -158,6 +158,8 @@ await t('the unlock gate: start needs a unlock, STOP never does, cancel fails cl
   const callsAfterUnlock = b.calls;
   await h.req('siren', 'POST', '/settings-data', { wailDuration: 60000 });      // inside the 5-minute window
   assert.strictEqual(b.calls, callsAfterUnlock, 'no second prompt within the window');
+  h.pause(); h.resume();
+  assert.strictEqual((await h.state()).auth.until, 0, 'going to the background locks');
   h.lock();
   const stop = await h.req('siren', 'POST', '/cmd', { mode: 'stop' }, { priority: true });
   assert.deepStrictEqual(stop.json, { ok: true });
