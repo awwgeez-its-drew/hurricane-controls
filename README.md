@@ -110,6 +110,20 @@ active-HIGH — this is a real hardware difference (relay vs. solid-state
 switching), not a typo, so wire and test each independently before trusting
 the polarity.
 
+**If the controller brownouts/restarts when the rotator (or another
+relay-switched AC motor) stops**: this is relay contact arcing from the
+motor's inductive kickback, not a firmware issue — the brief arc as the
+contacts open is a broadband noise burst that can brown out nearby logic.
+Confirmed fix: an RC snubber wired in parallel across the relay's switched
+contacts (same two terminals the motor's hot lead runs through — COM and
+NO), or equivalently across the motor's own leads; either placement gives
+the collapsing field somewhere to go instead of arcing across the gap. Keep
+the leads short and land it right at the terminals. Don't use a flyback
+diode here — that only works for DC loads; across an AC line it conducts on
+one half-cycle and does nothing useful (and can fail) on the other. For a
+motor that's switched often, an AC-rated solid-state relay (zero-cross
+switching) removes the arcing at the source, same as the blower's SSR.
+
 Holding **WAIL + ATTACK together** jogs the rotator motor directly — a
 maintenance convenience for turning the horn to the most aerodynamic
 position by hand, not a siren mode. The rotator runs only while both are
@@ -255,9 +269,10 @@ otherwise "x min ago".
 
 The Settings footer shows the reason for the last restart (power-on,
 brownout, watchdog, …). A brownout there usually points to a power-supply
-dip when a relay or motor switches. A hardware watchdog restarts the
-controller if the firmware ever stops responding for 8 seconds; it always
-boots with every relay off.
+dip when a relay or motor switches — see the rotator/RC snubber note under
+GPIO pinout above if it correlates with a specific relay turning a motor
+off. A hardware watchdog restarts the controller if the firmware ever stops
+responding for 8 seconds; it always boots with every relay off.
 
 ### Web Manual safety cutoff
 
