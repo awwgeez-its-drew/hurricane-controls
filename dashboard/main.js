@@ -140,7 +140,7 @@ function playSound(r) {
   w.loadFile(path.join(__dirname, 'audio', 'audio.html'), { query: { src: require('url').pathToFileURL(file).href, vol: String(r.volume) } });
 }
 function raise(ev) {
-  const r = soundCfg.resolve(cfg.notify.sound, ev.cat);
+  const r = ev.silent ? { id: 'off', kind: 'off' } : soundCfg.resolve(cfg.notify.sound, ev.cat);
   const log = notifyLog();
   if (log) { fs.appendFileSync(log, JSON.stringify({ cat: ev.cat, title: ev.title, body: ev.body, sound: r.id }) + '\n'); return; }
   if (!Notification.isSupported()) return;
@@ -404,7 +404,7 @@ function createWindow() {
     if (isQuitting || !tray) return;
     e.preventDefault();
     win.hide();
-    if (!told) { told = true; raise({ cat: 'test', title: 'Hurricane Siren is still running', body: 'It stays in the system tray so you keep getting notifications. Right-click the tray icon to quit.' }); }
+    if (!told) { told = true; raise({ cat: 'test', silent: true, title: 'Hurricane Siren is still running', body: 'It stays in the system tray so you keep getting notifications. Right-click the tray icon to quit.' }); }
   });
   // Minimising (or closing to the tray) locks the controls. Not on blur: the sign-in prompt itself takes focus.
   win.on('minimize', () => gate.lock());
